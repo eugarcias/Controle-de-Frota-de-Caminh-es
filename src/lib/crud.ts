@@ -3,6 +3,7 @@ import { Prisma } from '@prisma/client';
 import { z, ZodError } from 'zod';
 import { prisma } from './prisma';
 import { serialize } from './serialize';
+import { requireAdmin } from './auth';
 import {
   TruckSchema,
   DriverSchema,
@@ -12,6 +13,7 @@ import {
   MaintenanceLogSchema,
   FreightTripSchema,
   CargoScheduleSchema,
+  TravelExpenseSchema,
 } from './validations';
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
@@ -99,7 +101,51 @@ export const resources: Record<string, ResourceConfig> = {
     dateFields: ['pickupDate', 'deliveryDate'],
     orderBy: { pickupDate: 'asc' },
   },
+  'travel-expenses': {
+    model: 'travelExpense',
+    clientKey: 'travelExpenses',
+    schema: TravelExpenseSchema,
+    dateFields: ['date'],
+    orderBy: { date: 'desc' },
+  },
 };
+
+/** Ajusta os totais da viagem (FreightTrip) quando o Admin cria, edita ou exclui uma despesa vinculada. */
+async function applyTripExpenseDelta(
+  tripId: string | null | undefined,
+  category: string,
+  deltaAmount: number
+) {
+  if (!tripId || !deltaAmount) return;
+  const trip = await prisma.freightTrip.findUnique({ where: { id: tripId } });
+  if (!trip) return;
+
+  const gross = Number(trip.grossFreightValue) || 0;
+  let tolls = Number(trip.tollCosts) || 0;
+  let loading = Number(trip.loadingUnloadingCosts) || 0;
+  let other = Number(trip.otherExpenses) || 0;
+
+  if (category === 'PEDAGIO') {
+    tolls = Math.max(0, Number((tolls + deltaAmount).toFixed(2)));
+  } else if (category === 'CHAPA') {
+    loading = Math.max(0, Number((loading + deltaAmount).toFixed(2)));
+  } else {
+    other = Math.max(0, Number((other + deltaAmount).toFixed(2)));
+  }
+
+  const net = Number((gross - tolls - loading - other).toFixed(2));
+  await prisma.freightTrip
+    .update({
+      where: { id: trip.id },
+      data: {
+        tollCosts: tolls,
+        loadingUnloadingCosts: loading,
+        otherExpenses: other,
+        netFreightValue: net,
+      },
+    })
+    .catch(() => {});
+}
 
 const delegate = (cfg: ResourceConfig) => (prisma as unknown as Record<string, any>)[cfg.model];
 
@@ -132,6 +178,9 @@ function fail(error: unknown) {
 const notFound = () => NextResponse.json({ error: 'Recurso não encontrado.' }, { status: 404 });
 
 export async function listResource(slug: string) {
+  const guard = await requireAdmin();
+  if (!guard.ok) return guard.response;
+
   const cfg = resources[slug];
   if (!cfg) return notFound();
   try {
@@ -143,6 +192,9 @@ export async function listResource(slug: string) {
 }
 
 export async function createResource(slug: string, req: Request) {
+  const guard = await requireAdmin();
+  if (!guard.ok) return guard.response;
+
   const cfg = resources[slug];
   if (!cfg) return notFound();
   try {
@@ -164,6 +216,9 @@ export async function createResource(slug: string, req: Request) {
     }
 
     const row = await delegate(cfg).create({ data: toDates(cfg, data) });
+    if (slug === 'travel-expenses' && row.tripId) {
+      await applyTripExpenseDelta(row.tripId, row.category, Number(row.amount) || 0);
+    }
     if (cfg.afterCreate) await cfg.afterCreate(row);
     return NextResponse.json(serialize(row), { status: 201 });
   } catch (e) {
@@ -172,12 +227,30 @@ export async function createResource(slug: string, req: Request) {
 }
 
 export async function updateResource(slug: string, id: string, req: Request) {
+  const guard = await requireAdmin();
+  if (!guard.ok) return guard.response;
+
   const cfg = resources[slug];
   if (!cfg) return notFound();
   try {
+    const oldRow =
+      slug === 'travel-expenses'
+        ? await prisma.travelExpense.findUnique({ where: { id } })
+        : null;
+
     let data: any = cfg.schema.partial().parse(await req.json());
     if (cfg.beforeSave) data = cfg.beforeSave(data);
     const row = await delegate(cfg).update({ where: { id }, data: toDates(cfg, data) });
+
+    if (slug === 'travel-expenses') {
+      if (oldRow?.tripId) {
+        await applyTripExpenseDelta(oldRow.tripId, oldRow.category, -(Number(oldRow.amount) || 0));
+      }
+      if (row?.tripId) {
+        await applyTripExpenseDelta(row.tripId, row.category, Number(row.amount) || 0);
+      }
+    }
+
     if (cfg.afterCreate) await cfg.afterCreate(row);
     return NextResponse.json(serialize(row));
   } catch (e) {
@@ -186,6 +259,9 @@ export async function updateResource(slug: string, id: string, req: Request) {
 }
 
 export async function deleteResource(slug: string, id: string) {
+  const guard = await requireAdmin();
+  if (!guard.ok) return guard.response;
+
   const cfg = resources[slug];
   if (!cfg) return notFound();
   try {
@@ -223,6 +299,14 @@ export async function deleteResource(slug: string, id: string) {
       ]);
       return NextResponse.json({ ok: true });
     }
+    if (slug === 'travel-expenses') {
+      const existing = await prisma.travelExpense.findUnique({ where: { id } });
+      await prisma.travelExpense.delete({ where: { id } });
+      if (existing?.tripId) {
+        await applyTripExpenseDelta(existing.tripId, existing.category, -(Number(existing.amount) || 0));
+      }
+      return NextResponse.json({ ok: true });
+    }
 
     await delegate(cfg).delete({ where: { id } });
     return NextResponse.json({ ok: true });
@@ -231,19 +315,32 @@ export async function deleteResource(slug: string, id: string) {
   }
 }
 
+/** Zera todas as diárias / despesas de viagem registradas (exclusivo Admin). */
+export async function clearAllTravelExpenses() {
+  const guard = await requireAdmin();
+  if (!guard.ok) return guard.response;
+
+  try {
+    const allExpenses = await prisma.travelExpense.findMany({
+      where: { tripId: { not: null } },
+    });
+    await prisma.travelExpense.deleteMany({});
+    for (const exp of allExpenses) {
+      await applyTripExpenseDelta(exp.tripId, exp.category, -(Number(exp.amount) || 0));
+    }
+    return NextResponse.json({ ok: true });
+  } catch (e) {
+    return fail(e);
+  }
+}
+
 /** Carrega todas as coleções, no formato esperado pelo front-end (FleetData). */
 export async function loadFleet(): Promise<Record<string, any[]>> {
-  const [entries, travelExpenses] = await Promise.all([
-    Promise.all(
-      Object.values(resources).map(async (cfg) => [
-        cfg.clientKey,
-        serialize(await delegate(cfg).findMany({ orderBy: cfg.orderBy })),
-      ])
-    ),
-    prisma.travelExpense.findMany({ orderBy: { date: 'desc' }, take: 250 }),
-  ]);
-  return {
-    ...(Object.fromEntries(entries) as Record<string, any[]>),
-    travelExpenses: serialize(travelExpenses) as any[],
-  };
+  const entries = await Promise.all(
+    Object.values(resources).map(async (cfg) => [
+      cfg.clientKey,
+      serialize(await delegate(cfg).findMany({ orderBy: cfg.orderBy })),
+    ])
+  );
+  return Object.fromEntries(entries) as Record<string, any[]>;
 }

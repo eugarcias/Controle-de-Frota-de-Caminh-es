@@ -17,6 +17,8 @@ import {
   CheckCircle2,
   Navigation,
   MessageSquare,
+  Pencil,
+  Trash2,
 } from 'lucide-react';
 import {
   ResponsiveContainer,
@@ -29,7 +31,7 @@ import {
   Legend,
 } from 'recharts';
 import { Driver, FreightTrip, Truck, TravelExpenseRecord } from '@/types';
-import { formatBRL, formatDate, Badge, EmptyState } from '@/components/ui';
+import { formatBRL, formatDate, Badge, EmptyState, Modal, Field, inputCls, primaryBtn, secondaryBtn } from '@/components/ui';
 
 interface DriverProductionViewProps {
   drivers: Driver[];
@@ -37,6 +39,8 @@ interface DriverProductionViewProps {
   trucks: Truck[];
   travelExpenses?: TravelExpenseRecord[];
   onUpdateDriver?: (id: string, patch: Partial<Driver>) => unknown;
+  onUpdateExpense?: (id: string, patch: Partial<TravelExpenseRecord>) => Promise<unknown>;
+  onRemoveExpense?: (id: string) => Promise<boolean>;
 }
 
 interface DriverCommissionRule {
@@ -68,11 +72,16 @@ export const DriverProductionView: React.FC<DriverProductionViewProps> = ({
   trucks,
   travelExpenses = [],
   onUpdateDriver,
+  onUpdateExpense,
+  onRemoveExpense,
 }) => {
   const [selectedMonth, setSelectedMonth] = useState<string>('ALL');
   const [calcBase, setCalcBase] = useState<'GROSS' | 'NET'>('GROSS');
   const [onlyCompleted, setOnlyCompleted] = useState<boolean>(false);
   const [expandedDriverId, setExpandedDriverId] = useState<string | null>(null);
+  const [editingExpense, setEditingExpense] = useState<TravelExpenseRecord | null>(null);
+  const [editExpAmount, setEditExpAmount] = useState<string>('');
+  const [editExpDesc, setEditExpDesc] = useState<string>('');
   const [rules, setRules] = useState<Record<string, DriverCommissionRule>>({});
 
   useEffect(() => {
@@ -209,6 +218,7 @@ export const DriverProductionView: React.FC<DriverProductionViewProps> = ({
           driver,
           rule,
           trips: dTrips,
+          expenses: dExpenses,
           completedLoads,
           activeLoads,
           plannedLoads,
@@ -691,12 +701,121 @@ export const DriverProductionView: React.FC<DriverProductionViewProps> = ({
                         })}
                       </div>
                     )}
+
+                    {/* Extrato de Diárias / Despesas do Motorista (Edição Exclusiva Admin) */}
+                    {item.expenses.length > 0 && (
+                      <div className="pt-4 border-t border-slate-800 space-y-2.5">
+                        <h4 className="text-xs font-extrabold uppercase tracking-wider text-amber-400">
+                          Gastos / Diárias de {item.driver.name} ({item.expenses.length}) — Edição Admin
+                        </h4>
+                        <div className="space-y-2">
+                          {item.expenses.map((exp) => (
+                            <div
+                              key={exp.id}
+                              className="bg-slate-900/90 border border-slate-800 rounded-xl p-3 flex items-center justify-between gap-3 text-xs"
+                            >
+                              <div className="min-w-0">
+                                <span className="font-bold text-white">{exp.category}</span>
+                                <span className="text-slate-400 ml-2">
+                                  {formatDate(exp.date)}
+                                  {exp.description ? ` • ${exp.description}` : ''}
+                                </span>
+                              </div>
+                              <div className="flex items-center gap-2 shrink-0">
+                                <strong className="text-amber-300 font-extrabold">
+                                  {formatBRL(exp.amount)}
+                                </strong>
+                                {onUpdateExpense && (
+                                  <button
+                                    type="button"
+                                    onClick={() => {
+                                      setEditingExpense(exp);
+                                      setEditExpAmount(String(exp.amount));
+                                      setEditExpDesc(exp.description ?? '');
+                                    }}
+                                    className="p-1.5 rounded-lg text-slate-300 hover:bg-slate-800"
+                                    title="Editar gasto"
+                                  >
+                                    <Pencil className="w-3.5 h-3.5" />
+                                  </button>
+                                )}
+                                {onRemoveExpense && (
+                                  <button
+                                    type="button"
+                                    onClick={() =>
+                                      confirm('Excluir este gasto do motorista?') &&
+                                      onRemoveExpense(exp.id)
+                                    }
+                                    className="p-1.5 rounded-lg text-rose-400 hover:bg-rose-950/60"
+                                    title="Excluir gasto"
+                                  >
+                                    <Trash2 className="w-3.5 h-3.5" />
+                                  </button>
+                                )}
+                              </div>
+                            </div>
+                          ))}
+                        </div>
+                      </div>
+                    )}
                   </div>
                 )}
               </div>
             );
           })}
         </div>
+      )}
+
+      {editingExpense && onUpdateExpense && (
+        <Modal
+          title="Editar Gasto do Motorista (Exclusivo Admin)"
+          subtitle="Altere o valor ou observação deste gasto."
+          onClose={() => setEditingExpense(null)}
+        >
+          <form
+            onSubmit={async (e) => {
+              e.preventDefault();
+              await onUpdateExpense(editingExpense.id, {
+                amount: Math.max(0, Number(editExpAmount) || 0),
+                description: editExpDesc.trim(),
+              });
+              setEditingExpense(null);
+            }}
+            className="space-y-4"
+          >
+            <Field label="Valor (R$)">
+              <input
+                required
+                type="number"
+                inputMode="decimal"
+                min="0"
+                step="0.01"
+                className={inputCls}
+                value={editExpAmount}
+                onChange={(e) => setEditExpAmount(e.target.value)}
+              />
+            </Field>
+            <Field label="Descrição / Observação">
+              <input
+                className={inputCls}
+                value={editExpDesc}
+                onChange={(e) => setEditExpDesc(e.target.value)}
+              />
+            </Field>
+            <div className="flex justify-end gap-2">
+              <button
+                type="button"
+                onClick={() => setEditingExpense(null)}
+                className={secondaryBtn}
+              >
+                Cancelar
+              </button>
+              <button type="submit" className={primaryBtn}>
+                Salvar Gasto
+              </button>
+            </div>
+          </form>
+        </Modal>
       )}
     </div>
   );

@@ -151,7 +151,7 @@ interface Ctx {
   recentFuelLogs?: DriverFuelItem[];
 }
 
-const CTX_CACHE_KEY = 'vsm.driver.ctx.v4';
+const CTX_CACHE_KEY = 'vsm.driver.ctx.v5';
 const PREF_TRUCK_KEY = 'vsm.driver.preferredTruckId.v2';
 const SEEN_SCHEDULES_KEY = 'vsm.driver.seenSchedules.v1';
 
@@ -393,10 +393,15 @@ export default function DriverPage() {
     window.location.assign('/login');
   };
 
-  const activeSchedules = useMemo(
-    () => (ctx?.scheduledLoads ?? []).filter((s) => (s.status ?? 'AGENDADA') === 'AGENDADA'),
-    [ctx?.scheduledLoads]
-  );
+  const activeSchedules = useMemo(() => {
+    const myDriverId = ctx?.driver?.id;
+    return (ctx?.scheduledLoads ?? []).filter(
+      (s) =>
+        (s.status ?? 'AGENDADA') === 'AGENDADA' &&
+        Boolean(myDriverId) &&
+        s.driverId === myDriverId
+    );
+  }, [ctx?.scheduledLoads, ctx?.driver?.id]);
 
   const unseenSchedules = useMemo(
     () => activeSchedules.filter((s) => !seenScheduleIds.includes(s.id)),
@@ -420,15 +425,16 @@ export default function DriverPage() {
   const currentTruck =
     ctx?.trucks.find((t) => t.id === selectedTruckId) ?? ctx?.trucks[0] ?? null;
 
-  // Carga em andamento do caminhão selecionado ou do motorista
+  // Carga em andamento exclusiva deste motorista
   const activeTrip = useMemo(() => {
-    if (!ctx?.trips) return null;
+    if (!ctx?.trips || !ctx?.driver?.id) return null;
+    const myTrips = ctx.trips.filter((t) => !t.driverId || t.driverId === ctx.driver?.id);
     return (
-      ctx.trips.find((t) => t.status === 'EM_VIAGEM' && t.truckId === currentTruck?.id) ??
-      ctx.trips.find((t) => t.status === 'EM_VIAGEM') ??
+      myTrips.find((t) => t.status === 'EM_VIAGEM' && t.truckId === currentTruck?.id) ??
+      myTrips.find((t) => t.status === 'EM_VIAGEM') ??
       null
     );
-  }, [ctx?.trips, currentTruck?.id]);
+  }, [ctx?.trips, ctx?.driver?.id, currentTruck?.id]);
 
   // Cálculos de despesas diárias do motorista
   const expenseSummary = useMemo(() => {
@@ -1254,9 +1260,12 @@ function CargoTabView({
     }
   };
 
-  const plannedTrips = (ctx.trips ?? []).filter((t) => t.status === 'PLANEJADO');
+  const myDriverId = ctx.driver?.id;
+  const plannedTrips = (ctx.trips ?? []).filter(
+    (t) => t.status === 'PLANEJADO' && Boolean(myDriverId) && t.driverId === myDriverId
+  );
   const scheduledLoads = (ctx.scheduledLoads ?? []).filter(
-    (s) => (s.status ?? 'AGENDADA') === 'AGENDADA'
+    (s) => (s.status ?? 'AGENDADA') === 'AGENDADA' && Boolean(myDriverId) && s.driverId === myDriverId
   );
   const recentCompletedTrips = (ctx.recentTrips ?? []).filter(
     (t) => t.id !== activeTrip?.id && t.status === 'CONCLUIDO'
@@ -1858,10 +1867,17 @@ function AgendaTabView({
 }) {
   const [busyId, setBusyId] = useState<string | null>(null);
 
-  const schedules = useMemo(() => ctx.scheduledLoads ?? [], [ctx.scheduledLoads]);
+  const myDriverId = ctx.driver?.id;
+  const schedules = useMemo(
+    () => (ctx.scheduledLoads ?? []).filter((s) => Boolean(myDriverId) && s.driverId === myDriverId),
+    [ctx.scheduledLoads, myDriverId]
+  );
   const plannedTrips = useMemo(
-    () => (ctx.trips ?? []).filter((t) => t.status === 'PLANEJADO'),
-    [ctx.trips]
+    () =>
+      (ctx.trips ?? []).filter(
+        (t) => t.status === 'PLANEJADO' && Boolean(myDriverId) && t.driverId === myDriverId
+      ),
+    [ctx.trips, myDriverId]
   );
 
   const getTruckLabel = (id?: string | null) => {
@@ -2378,6 +2394,9 @@ function ExpenseTabView({
               {ctx.expenses.length} registro(s)
             </span>
           </div>
+          <p className="text-[11px] font-semibold text-zinc-500 bg-zinc-50 border border-zinc-200 rounded-lg px-2.5 py-1.5">
+            Somente a administração pode editar ou excluir gastos após o lançamento.
+          </p>
           <div className="divide-y divide-zinc-100">
             {ctx.expenses.slice(0, 12).map((e) => {
               const linkedTrip = ctx.trips.find((t) => t.id === e.tripId);
@@ -2805,8 +2824,14 @@ function DriverDashboardView({
 
   const history = useMemo(() => ctx.tripHistory ?? ctx.recentTrips ?? [], [ctx.tripHistory, ctx.recentTrips]);
   const schedules = useMemo(
-    () => (ctx.scheduledLoads ?? []).filter((s) => (s.status ?? 'AGENDADA') === 'AGENDADA'),
-    [ctx.scheduledLoads]
+    () =>
+      (ctx.scheduledLoads ?? []).filter(
+        (s) =>
+          (s.status ?? 'AGENDADA') === 'AGENDADA' &&
+          Boolean(ctx.driver?.id) &&
+          s.driverId === ctx.driver?.id
+      ),
+    [ctx.scheduledLoads, ctx.driver?.id]
   );
   const pct = ctx.driver?.commissionPercent ?? 10;
 

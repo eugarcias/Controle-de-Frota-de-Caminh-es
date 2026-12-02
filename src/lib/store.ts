@@ -37,7 +37,7 @@ const emptyData: FleetData = {
   travelExpenses: [],
 };
 
-const FLEET_CACHE_KEY = 'vsm.admin.fleetCache.v1';
+const FLEET_CACHE_KEY = 'vsm.admin.fleetCache.v2';
 
 const PATHS: Record<keyof FleetData, string> = {
   trucks: '/api/trucks',
@@ -48,7 +48,7 @@ const PATHS: Record<keyof FleetData, string> = {
   maintenanceLogs: '/api/maintenance-logs',
   trips: '/api/freight-trips',
   schedules: '/api/cargo-schedules',
-  travelExpenses: '/api/driver/expense',
+  travelExpenses: '/api/travel-expenses',
 };
 
 type ItemOf<K extends keyof FleetData> = FleetData[K][number];
@@ -197,9 +197,42 @@ export function useFleetStore() {
     [addItem]
   );
 
+  /** Zera todas as diárias / despesas de viagem (exclusivo Admin). */
+  const clearTravelExpenses = useCallback(async () => {
+    try {
+      await api(PATHS.travelExpenses, { method: 'DELETE' });
+      setData((d) => {
+        const next = { ...d, travelExpenses: [] };
+        try {
+          localStorage.setItem(FLEET_CACHE_KEY, JSON.stringify(next));
+        } catch {
+          /* ignore */
+        }
+        return next;
+      });
+      setError(null);
+      await reload();
+      return true;
+    } catch (e) {
+      setError(messageOf(e));
+      return false;
+    }
+  }, [reload]);
+
   const clearError = useCallback(() => setError(null), []);
 
-  return { data, loading, error, clearError, reload, addItem, updateItem, removeItem, addFuelLog };
+  return {
+    data,
+    loading,
+    error,
+    clearError,
+    reload,
+    addItem,
+    updateItem,
+    removeItem,
+    addFuelLog,
+    clearTravelExpenses,
+  };
 }
 
 export type FleetStore = ReturnType<typeof useFleetStore>;

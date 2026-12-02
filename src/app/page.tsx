@@ -17,8 +17,18 @@ import { splitDestination } from '@/lib/geo';
 
 export default function Home() {
   const [activeTab, setActiveTab] = useState<string>('dashboard');
-  const { data, loading, error, clearError, reload, addItem, updateItem, removeItem, addFuelLog } =
-    useFleetStore();
+  const {
+    data,
+    loading,
+    error,
+    clearError,
+    reload,
+    addItem,
+    updateItem,
+    removeItem,
+    addFuelLog,
+    clearTravelExpenses,
+  } = useFleetStore();
 
   const metrics = useMemo(
     () =>
@@ -123,6 +133,22 @@ export default function Home() {
             travelExpenses={data.travelExpenses}
             schedules={data.schedules}
             onOpenQuickEntry={() => setActiveTab('quick-entry')}
+            onAddExpense={async (e) => {
+              const saved = await addItem('travelExpenses', e);
+              if (saved) await reload();
+              return saved;
+            }}
+            onUpdateExpense={async (id, patch) => {
+              const saved = await updateItem('travelExpenses', id, patch);
+              if (saved) await reload();
+              return saved;
+            }}
+            onRemoveExpense={async (id) => {
+              const ok = await removeItem('travelExpenses', id);
+              if (ok) await reload();
+              return ok;
+            }}
+            onClearExpenses={clearTravelExpenses}
           />
         )}
 
@@ -175,6 +201,16 @@ export default function Home() {
             trucks={data.trucks}
             travelExpenses={data.travelExpenses}
             onUpdateDriver={(id, patch) => updateItem('drivers', id, patch)}
+            onUpdateExpense={async (id, patch) => {
+              const saved = await updateItem('travelExpenses', id, patch);
+              if (saved) await reload();
+              return saved;
+            }}
+            onRemoveExpense={async (id) => {
+              const ok = await removeItem('travelExpenses', id);
+              if (ok) await reload();
+              return ok;
+            }}
           />
         )}
 

@@ -34,10 +34,8 @@ export async function GET() {
       }),
       prisma.freightTrip.findMany({
         where: {
-          OR: [
-            { driverId: profile.driverId, status: { in: ['PLANEJADO', 'EM_VIAGEM'] } },
-            { truckId: { in: truckIds }, status: 'EM_VIAGEM' },
-          ],
+          driverId: profile.driverId,
+          status: { in: ['PLANEJADO', 'EM_VIAGEM'] },
         },
         orderBy: { startDate: 'desc' },
         select: {
@@ -63,7 +61,7 @@ export async function GET() {
       prisma.cargoSchedule.findMany({
         where: {
           status: { in: ['AGENDADA', 'EM_TRANSITO'] },
-          OR: [{ driverId: profile.driverId }, { driverId: null }],
+          driverId: profile.driverId,
         },
         orderBy: { pickupDate: 'asc' },
         take: 15,

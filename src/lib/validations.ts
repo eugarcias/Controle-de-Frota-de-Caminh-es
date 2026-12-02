@@ -135,3 +135,23 @@ export const CargoScheduleSchema = z.object({
   status: z.enum(['AGENDADA', 'EM_TRANSITO', 'CONCLUIDA', 'CANCELADA']).default('AGENDADA'),
   notes: optionalText,
 });
+
+export const TravelExpenseSchema = z.object({
+  id: z.string().uuid().optional(),
+  tripId: z.string().uuid().optional().nullable(),
+  truckId: z.string().uuid().optional().nullable(),
+  driverId: z.string().uuid(),
+  date: isoDate,
+  category: z.enum([
+    'ALIMENTACAO',
+    'ESTACIONAMENTO',
+    'BORRACHARIA',
+    'CHAPA',
+    'PEDAGIO',
+    'HOSPEDAGEM',
+    'OUTROS',
+  ]),
+  amount: z.number().nonnegative().max(100000),
+  description: z.string().trim().max(300).default(''),
+  receiptPhotoUrl: z.string().optional().nullable(),
+});

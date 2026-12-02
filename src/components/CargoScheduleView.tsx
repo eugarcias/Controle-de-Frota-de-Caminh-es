@@ -381,10 +381,16 @@ export const CargoScheduleView: React.FC<Props> = ({
                 <span>
                   Caminhão: <strong>{name.truck(s.truckId)}</strong> • Motorista: <strong>{name.driver(s.driverId)}</strong>
                 </span>
-                {s.status === 'AGENDADA' && (
+                {s.status === 'AGENDADA' && s.driverId && (
                   <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-emerald-100 dark:bg-emerald-950/60 text-emerald-800 dark:text-emerald-300 border border-emerald-500/30 font-bold text-[11px]">
                     <BellRing className="w-3 h-3 text-emerald-500" />
-                    Notificado no App do Motorista
+                    Visível exclusivamente p/ {name.driver(s.driverId)}
+                  </span>
+                )}
+                {s.status === 'AGENDADA' && !s.driverId && (
+                  <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-amber-100 dark:bg-amber-950/60 text-amber-800 dark:text-amber-300 border border-amber-500/30 font-bold text-[11px]">
+                    <AlertTriangle className="w-3 h-3 text-amber-500" />
+                    Defina o motorista para exibir na agenda dele
                   </span>
                 )}
               </div>
@@ -533,9 +539,12 @@ export const CargoScheduleView: React.FC<Props> = ({
                   ))}
                 </select>
               </Field>
-              <Field label="Motorista (opcional)">
+              <Field
+                label="Motorista"
+                hint="Apenas este motorista verá esta carga agendada no app."
+              >
                 <select className={inputCls} value={form.driverId} onChange={set('driverId')}>
-                  <option value="">A definir</option>
+                  <option value="">A definir (oculto p/ motoristas)</option>
                   {drivers.map((d) => (
                     <option key={d.id} value={d.id}>
                       {d.name}

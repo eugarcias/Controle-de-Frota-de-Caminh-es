@@ -51,6 +51,12 @@ export async function POST(req: Request) {
     if (body.tripId) {
       const existingTrip = await prisma.freightTrip.findUnique({ where: { id: body.tripId } });
       if (existingTrip) {
+        if (profile.role !== 'ADMIN' && existingTrip.driverId !== profile.driverId) {
+          return NextResponse.json(
+            { error: 'Esta viagem pertence a outro motorista.' },
+            { status: 403 }
+          );
+        }
         const updated = await prisma.freightTrip.update({
           where: { id: existingTrip.id },
           data: {
@@ -100,6 +106,12 @@ export async function POST(req: Request) {
         include: { customer: true },
       });
       if (schedule) {
+        if (profile.role !== 'ADMIN' && schedule.driverId !== profile.driverId) {
+          return NextResponse.json(
+            { error: 'Esta carga não foi agendada para você.' },
+            { status: 403 }
+          );
+        }
         customerId = schedule.customerId;
         customerName = schedule.customer?.name || customerName;
         grossFreightValue = Number(schedule.freightValue) || 0;
@@ -185,6 +197,12 @@ export async function PATCH(req: Request) {
     const trip = await prisma.freightTrip.findUnique({ where: { id: body.tripId } });
     if (!trip) {
       return NextResponse.json({ error: 'Carga/Viagem não encontrada.' }, { status: 404 });
+    }
+    if (guard.profile.role !== 'ADMIN' && trip.driverId !== guard.profile.driverId) {
+      return NextResponse.json(
+        { error: 'Você só pode atualizar cargas atribuídas a você.' },
+        { status: 403 }
+      );
     }
 
     const nextInitialKm =

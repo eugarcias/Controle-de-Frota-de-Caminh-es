@@ -150,3 +150,21 @@ export async function POST(req: Request) {
     return NextResponse.json({ error: 'Erro ao salvar despesa.' }, { status: 500 });
   }
 }
+
+const forbiddenEdit = () =>
+  NextResponse.json(
+    { error: 'Apenas o administrador pode editar ou excluir gastos registrados.' },
+    { status: 403 }
+  );
+
+export async function PATCH() {
+  return forbiddenEdit();
+}
+
+export async function PUT() {
+  return forbiddenEdit();
+}
+
+export async function DELETE() {
+  return forbiddenEdit();
+}

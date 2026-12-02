@@ -23,6 +23,11 @@ import {
   ArrowRight,
   Layers,
   Wrench,
+  Pencil,
+  Trash2,
+  Plus,
+  ShieldCheck,
+  Loader2,
 } from 'lucide-react';
 import {
   ResponsiveContainer,
@@ -48,6 +53,7 @@ import {
   MaintenanceLog,
   FreightTrip,
   TravelExpenseRecord,
+  ExpenseCategoryType,
   CargoSchedule,
 } from '@/types';
 import { computeDashboardMetrics } from '@/mock-data';
@@ -57,7 +63,16 @@ import {
   defaultDashboardFilters,
   isDateInFilter,
 } from '@/lib/dashboardFilters';
-import { formatBRL, formatDate } from '@/components/ui';
+import {
+  formatBRL,
+  formatDate,
+  Modal,
+  Field,
+  inputCls,
+  primaryBtn,
+  secondaryBtn,
+  newId,
+} from '@/components/ui';
 import { routeLabel } from '@/lib/geo';
 
 interface DashboardViewProps {
@@ -69,6 +84,10 @@ interface DashboardViewProps {
   travelExpenses?: TravelExpenseRecord[];
   schedules?: CargoSchedule[];
   onOpenQuickEntry: () => void;
+  onAddExpense?: (e: TravelExpenseRecord) => Promise<unknown>;
+  onUpdateExpense?: (id: string, patch: Partial<TravelExpenseRecord>) => Promise<unknown>;
+  onRemoveExpense?: (id: string) => Promise<boolean>;
+  onClearExpenses?: () => Promise<boolean>;
 }
 
 const fmtKmL = (val: number) => val.toFixed(2).replace('.', ',');
@@ -95,9 +114,17 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
   travelExpenses = [],
   schedules = [],
   onOpenQuickEntry,
+  onAddExpense,
+  onUpdateExpense,
+  onRemoveExpense,
+  onClearExpenses,
 }) => {
   const [filters, setFilters] = useState<DashboardFilters>(defaultDashboardFilters);
   const [selectedPeriodKey, setSelectedPeriodKey] = useState<string>('ALL');
+  const [expenseModal, setExpenseModal] = useState<{
+    open: boolean;
+    initial: TravelExpenseRecord | null;
+  }>({ open: false, initial: null });
   const { truckIds: selectedTruckIds, driverIds: selectedDriverIds } = filters;
 
   const filteredData = useMemo(() => {
@@ -863,6 +890,34 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
               </div>
             </div>
 
+            {(onAddExpense || (onClearExpenses && travelExpenses.length > 0)) && (
+              <div className="flex flex-wrap items-center gap-2 pt-1">
+                {onAddExpense && (
+                  <button
+                    type="button"
+                    onClick={() => setExpenseModal({ open: true, initial: null })}
+                    className="inline-flex items-center gap-1 text-[11px] font-bold px-2.5 py-1.5 rounded-lg bg-amber-500/15 hover:bg-amber-500/25 text-amber-900 dark:text-amber-300 border border-amber-500/30 transition"
+                  >
+                    <Plus className="w-3.5 h-3.5" />
+                    Lançar Gasto
+                  </button>
+                )}
+                {onClearExpenses && travelExpenses.length > 0 && (
+                  <button
+                    type="button"
+                    onClick={() =>
+                      confirm('Deseja zerar todas as diárias e despesas registradas?') &&
+                      onClearExpenses()
+                    }
+                    className="inline-flex items-center gap-1 text-[11px] font-bold px-2.5 py-1.5 rounded-lg bg-rose-500/15 hover:bg-rose-500/25 text-rose-700 dark:text-rose-300 border border-rose-500/30 transition"
+                  >
+                    <Trash2 className="w-3.5 h-3.5" />
+                    Zerar Diárias
+                  </button>
+                )}
+              </div>
+            )}
+
             <div className="w-full bg-amber-100 dark:bg-slate-800 h-2 rounded-full overflow-hidden">
               <div
                 className="bg-amber-500 h-full rounded-full transition-all"
@@ -1292,34 +1347,65 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
 
       {/* 7. SEÇÃO DUPLA: DESPESAS DIÁRIAS DOS MOTORISTAS + CURVA DO PREÇO DO DIESEL */}
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-        {/* Painel de Despesas Diárias Integradas do Motorista */}
+        {/* Painel de Despesas Diárias Integradas do Motorista (Edição Exclusiva Admin) */}
         <div className="bg-white dark:bg-[#111926] p-5 sm:p-6 rounded-3xl shadow-sm border border-slate-200/90 dark:border-slate-800 flex flex-col justify-between space-y-4 transition-colors">
-          <div className="flex items-center justify-between gap-2 border-b border-slate-100 dark:border-slate-800 pb-3">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-slate-100 dark:border-slate-800 pb-3">
             <div className="flex items-center gap-2.5">
               <div className="p-2 rounded-xl bg-amber-500/10 text-amber-600 dark:text-amber-400">
                 <Receipt className="w-5 h-5" />
               </div>
               <div>
-                <h3 className="text-base font-extrabold text-slate-900 dark:text-white">
-                  Despesas Diárias dos Motoristas
-                </h3>
+                <div className="flex flex-wrap items-center gap-2">
+                  <h3 className="text-base font-extrabold text-slate-900 dark:text-white">
+                    Despesas Diárias dos Motoristas
+                  </h3>
+                  <span className="inline-flex items-center gap-1 text-[10px] font-extrabold uppercase tracking-wider px-2 py-0.5 rounded-full bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 border border-emerald-500/30">
+                    <ShieldCheck className="w-3 h-3" />
+                    Edição Exclusiva Admin
+                  </span>
+                </div>
                 <p className="text-xs text-slate-500 dark:text-slate-400">
-                  Gastos lançados em tempo real pelo aplicativo na estrada
+                  Somente o administrador pode editar, ajustar valores ou excluir gastos
                 </p>
               </div>
             </div>
-            <span className="text-xs font-extrabold bg-slate-900 dark:bg-emerald-500/20 text-white dark:text-emerald-300 border border-transparent dark:border-emerald-500/30 px-3 py-1.5 rounded-xl">
-              {formatBRL(totalDriverDailyExpenses)}
-            </span>
+            <div className="flex flex-wrap items-center gap-2">
+              {onAddExpense && (
+                <button
+                  type="button"
+                  onClick={() => setExpenseModal({ open: true, initial: null })}
+                  className="inline-flex items-center gap-1 text-xs font-bold px-3 py-1.5 rounded-xl bg-emerald-500/15 hover:bg-emerald-500/25 text-emerald-800 dark:text-emerald-300 border border-emerald-500/30 transition"
+                >
+                  <Plus className="w-3.5 h-3.5" />
+                  Novo Gasto
+                </button>
+              )}
+              {onClearExpenses && travelExpenses.length > 0 && (
+                <button
+                  type="button"
+                  onClick={() =>
+                    confirm('Tem certeza que deseja zerar todas as diárias registradas?') &&
+                    onClearExpenses()
+                  }
+                  className="inline-flex items-center gap-1 text-xs font-bold px-3 py-1.5 rounded-xl bg-rose-500/15 hover:bg-rose-500/25 text-rose-700 dark:text-rose-300 border border-rose-500/30 transition"
+                >
+                  <Trash2 className="w-3.5 h-3.5" />
+                  Zerar
+                </button>
+              )}
+              <span className="text-xs font-extrabold bg-slate-900 dark:bg-emerald-500/20 text-white dark:text-emerald-300 border border-transparent dark:border-emerald-500/30 px-3 py-1.5 rounded-xl">
+                {formatBRL(totalDriverDailyExpenses)}
+              </span>
+            </div>
           </div>
 
           {filteredTravelExpenses.length === 0 ? (
             <div className="py-12 text-center text-xs text-slate-400 font-medium">
-              Nenhuma despesa diária registrada pelos motoristas no período selecionado.
+              Nenhuma despesa diária registrada no período selecionado (R$ 0,00).
             </div>
           ) : (
             <div className="divide-y divide-slate-100 dark:divide-slate-800 max-h-72 overflow-y-auto pr-1">
-              {filteredTravelExpenses.slice(0, 10).map((exp) => {
+              {filteredTravelExpenses.slice(0, 25).map((exp) => {
                 const drv = drivers.find((d) => d.id === exp.driverId);
                 const trk = trucks.find((t) => t.id === exp.truckId);
                 const trp = trips.find((t) => t.id === exp.tripId);
@@ -1345,9 +1431,33 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                         {trp ? ` • Carga: ${trp.origin} → ${trp.destination}` : ''}
                       </p>
                     </div>
-                    <span className="text-sm font-extrabold text-slate-900 dark:text-amber-300 shrink-0">
-                      {formatBRL(exp.amount)}
-                    </span>
+                    <div className="flex items-center gap-2 shrink-0">
+                      <span className="text-sm font-extrabold text-slate-900 dark:text-amber-300">
+                        {formatBRL(exp.amount)}
+                      </span>
+                      {onUpdateExpense && (
+                        <button
+                          type="button"
+                          onClick={() => setExpenseModal({ open: true, initial: exp })}
+                          title="Editar gasto (exclusivo Admin)"
+                          className="p-1.5 rounded-lg text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 transition"
+                        >
+                          <Pencil className="w-3.5 h-3.5" />
+                        </button>
+                      )}
+                      {onRemoveExpense && (
+                        <button
+                          type="button"
+                          onClick={() =>
+                            confirm('Excluir este registro de gasto?') && onRemoveExpense(exp.id)
+                          }
+                          title="Excluir gasto (exclusivo Admin)"
+                          className="p-1.5 rounded-lg text-rose-600 dark:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/50 transition"
+                        >
+                          <Trash2 className="w-3.5 h-3.5" />
+                        </button>
+                      )}
+                    </div>
                   </div>
                 );
               })}
@@ -1494,6 +1604,194 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
           </div>
         </div>
       )}
+
+      {expenseModal.open && (
+        <AdminExpenseModal
+          initial={expenseModal.initial}
+          drivers={drivers}
+          trucks={trucks}
+          trips={trips}
+          onClose={() => setExpenseModal({ open: false, initial: null })}
+          onSave={async (payload) => {
+            if (expenseModal.initial && onUpdateExpense) {
+              const saved = await onUpdateExpense(expenseModal.initial.id, payload);
+              if (saved) setExpenseModal({ open: false, initial: null });
+            } else if (onAddExpense) {
+              const saved = await onAddExpense(payload);
+              if (saved) setExpenseModal({ open: false, initial: null });
+            }
+          }}
+        />
+      )}
     </div>
   );
 };
+
+function AdminExpenseModal({
+  initial,
+  drivers,
+  trucks,
+  trips,
+  onSave,
+  onClose,
+}: {
+  initial: TravelExpenseRecord | null;
+  drivers: Driver[];
+  trucks: Truck[];
+  trips: FreightTrip[];
+  onSave: (exp: TravelExpenseRecord) => Promise<void>;
+  onClose: () => void;
+}) {
+  const [driverId, setDriverId] = useState(initial?.driverId ?? drivers[0]?.id ?? '');
+  const [truckId, setTruckId] = useState(initial?.truckId ?? trucks[0]?.id ?? '');
+  const [tripId, setTripId] = useState(initial?.tripId ?? '');
+  const [category, setCategory] = useState<ExpenseCategoryType>(
+    initial?.category ?? 'ALIMENTACAO'
+  );
+  const [date, setDate] = useState(
+    initial?.date ? initial.date.slice(0, 10) : new Date().toISOString().slice(0, 10)
+  );
+  const [amount, setAmount] = useState(
+    initial?.amount !== undefined ? String(initial.amount) : ''
+  );
+  const [description, setDescription] = useState(initial?.description ?? '');
+  const [saving, setSaving] = useState(false);
+
+  const submit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!driverId) return;
+    setSaving(true);
+    try {
+      await onSave({
+        id: initial?.id ?? newId(),
+        driverId,
+        truckId: truckId || null,
+        tripId: tripId || null,
+        category,
+        date: `${date}T12:00:00.000Z`,
+        amount: Math.max(0, Number(amount) || 0),
+        description: description.trim(),
+        receiptPhotoUrl: initial?.receiptPhotoUrl ?? null,
+      });
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  return (
+    <Modal
+      title={initial ? 'Editar Gasto / Diária (Admin)' : 'Lançar Gasto / Diária (Admin)'}
+      subtitle="Controle exclusivo da administração. Alterações atualizam automaticamente o painel e os fretes vinculados."
+      onClose={onClose}
+    >
+      <form onSubmit={submit} className="space-y-4">
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+          <Field label="Categoria do Gasto *">
+            <select
+              className={inputCls}
+              value={category}
+              onChange={(e) => setCategory(e.target.value as ExpenseCategoryType)}
+            >
+              {Object.entries(EXPENSE_CATEGORY_LABELS).map(([val, label]) => (
+                <option key={val} value={val}>
+                  {label}
+                </option>
+              ))}
+            </select>
+          </Field>
+
+          <Field label="Valor (R$) *">
+            <input
+              required
+              type="number"
+              inputMode="decimal"
+              min="0"
+              step="0.01"
+              className={inputCls}
+              value={amount}
+              onChange={(e) => setAmount(e.target.value)}
+              placeholder="0,00"
+            />
+          </Field>
+
+          <Field label="Motorista *">
+            <select
+              required
+              className={inputCls}
+              value={driverId}
+              onChange={(e) => setDriverId(e.target.value)}
+            >
+              {drivers.map((d) => (
+                <option key={d.id} value={d.id}>
+                  {d.name}
+                </option>
+              ))}
+            </select>
+          </Field>
+
+          <Field label="Data *">
+            <input
+              required
+              type="date"
+              className={inputCls}
+              value={date}
+              onChange={(e) => setDate(e.target.value)}
+            />
+          </Field>
+
+          <Field label="Caminhão (Opcional)">
+            <select
+              className={inputCls}
+              value={truckId}
+              onChange={(e) => setTruckId(e.target.value)}
+            >
+              <option value="">Sem caminhão específico</option>
+              {trucks.map((t) => (
+                <option key={t.id} value={t.id}>
+                  {t.plate} — {t.model}
+                </option>
+              ))}
+            </select>
+          </Field>
+
+          <Field label="Vincular a Frete / Viagem (Opcional)">
+            <select
+              className={inputCls}
+              value={tripId}
+              onChange={(e) => setTripId(e.target.value)}
+            >
+              <option value="">Despesa avulsa (sem vínculo)</option>
+              {trips
+                .filter((t) => t.status !== 'CANCELADO')
+                .slice(0, 30)
+                .map((t) => (
+                  <option key={t.id} value={t.id}>
+                    {formatDate(t.startDate)} • {t.origin} → {t.destination}
+                  </option>
+                ))}
+            </select>
+          </Field>
+
+          <Field label="Descrição / Observação" className="sm:col-span-2">
+            <input
+              className={inputCls}
+              value={description}
+              onChange={(e) => setDescription(e.target.value)}
+              placeholder="Ex: Diária de viagem, refeição, estacionamento..."
+            />
+          </Field>
+        </div>
+
+        <div className="flex justify-end gap-2 pt-2">
+          <button type="button" onClick={onClose} className={secondaryBtn}>
+            Cancelar
+          </button>
+          <button type="submit" disabled={saving} className={primaryBtn}>
+            {saving && <Loader2 className="w-4 h-4 animate-spin" />}
+            <span>{saving ? 'Salvando…' : initial ? 'Salvar Alterações' : 'Registrar Gasto'}</span>
+          </button>
+        </div>
+      </form>
+    </Modal>
+  );
+}
