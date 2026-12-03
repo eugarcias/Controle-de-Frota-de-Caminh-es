@@ -1315,10 +1315,10 @@ export const FreightTripsView: React.FC<FreightTripsViewProps> = ({
                   </Field>
                 </fieldset>
 
-                {/* Valores do Frete (SEM campos de custo do frete) */}
+                {/* Valores Financeiros (R$) — com campo direto de Diesel e sem descontar custos no frete */}
                 <fieldset className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                   <legend className="text-xs font-bold text-emerald-600 dark:text-emerald-400 uppercase mb-2">
-                    Faturamento &amp; Comissão
+                    Valores Financeiros (R$)
                   </legend>
                   <Field label="Valor do Frete (R$) *">
                     <input
@@ -1330,6 +1330,62 @@ export const FreightTripsView: React.FC<FreightTripsViewProps> = ({
                       value={form.grossFreightValue}
                       onChange={set('grossFreightValue')}
                       placeholder="0,00"
+                    />
+                  </Field>
+                  <Field
+                    label="Diesel (R$)"
+                    hint="Lança no controle de Diesel (não desconta do frete)"
+                  >
+                    <input
+                      type="number"
+                      inputMode="decimal"
+                      min="0"
+                      step="0.01"
+                      className={inputCls}
+                      value={modalDiesel.totalAmount}
+                      onChange={(e) =>
+                        setModalDiesel((d) => ({
+                          ...d,
+                          truckId: d.truckId || form.truckId,
+                          driverId: d.driverId || form.driverId,
+                          date: d.date || form.startDate,
+                          odometer: d.odometer || form.finalKm || form.initialKm,
+                          totalAmount: e.target.value,
+                        }))
+                      }
+                      placeholder="0,00"
+                    />
+                  </Field>
+                  <Field
+                    label="Litros de Diesel (L)"
+                    hint="Opcional — se vazio, estima pelos R$/L"
+                  >
+                    <input
+                      type="number"
+                      inputMode="decimal"
+                      min="0"
+                      step="0.01"
+                      className={inputCls}
+                      value={modalDiesel.liters}
+                      onChange={(e) =>
+                        setModalDiesel((d) => ({
+                          ...d,
+                          truckId: d.truckId || form.truckId,
+                          driverId: d.driverId || form.driverId,
+                          date: d.date || form.startDate,
+                          odometer: d.odometer || form.finalKm || form.initialKm,
+                          liters: e.target.value,
+                        }))
+                      }
+                      placeholder="Ex: 105"
+                    />
+                  </Field>
+                  <Field label="Condição de Pagamento">
+                    <input
+                      className={inputCls}
+                      value={form.paymentTerms}
+                      onChange={set('paymentTerms')}
+                      placeholder="Ex: À vista, 15 dias, 30 dias"
                     />
                   </Field>
                   <Field
@@ -1348,57 +1404,46 @@ export const FreightTripsView: React.FC<FreightTripsViewProps> = ({
                       }
                     />
                   </Field>
-                  <Field label="Condição de Pagamento">
-                    <input
-                      className={inputCls}
-                      value={form.paymentTerms}
-                      onChange={set('paymentTerms')}
-                      placeholder="Ex: À vista, 15 dias, 30 dias"
-                    />
-                  </Field>
-                  <Field label="Observações (Admin / Motorista)" className="sm:col-span-3">
+                  <Field label="Observações (Admin / Motorista)">
                     <input
                       className={inputCls}
                       value={form.notes}
                       onChange={set('notes')}
-                      placeholder="Observações sobre a viagem ou entrega"
+                      placeholder="Observações da viagem ou carga"
                     />
                   </Field>
                 </fieldset>
 
-                {/* Barra Resumo Limpa + Atalho para Aba Diesel */}
-                <div className="bg-slate-900 dark:bg-[#0b111a] border border-slate-800 text-white rounded-xl p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs">
-                  <div className="flex flex-wrap items-center gap-5">
-                    <div>
-                      <span className="text-slate-400 block">Valor do Frete</span>
-                      <strong className="text-base font-extrabold text-emerald-400">
-                        {formatBRL(Number(form.grossFreightValue) || 0)}
-                      </strong>
-                    </div>
-                    {freightPerKm > 0 && (
-                      <div>
-                        <span className="text-slate-400 block">Frete / km</span>
-                        <strong className="text-sm font-bold text-white">
-                          {formatBRL(freightPerKm)}
-                        </strong>
-                      </div>
-                    )}
-                    <div>
-                      <span className="text-slate-400 block">Diesel anexado</span>
-                      <strong className="text-sm font-bold text-amber-300">
-                        {hasModalDiesel ? formatBRL(modalDieselAmountNum) : 'Nenhum'}
-                      </strong>
-                    </div>
+                {/* Barra Resumo Limpa */}
+                <div className="bg-slate-900 dark:bg-[#0b111a] border border-slate-800 text-white rounded-xl p-4 grid grid-cols-2 sm:grid-cols-4 gap-3 text-xs">
+                  <div>
+                    <span className="text-slate-400 block">Valor do Frete</span>
+                    <strong className="text-sm font-extrabold text-emerald-400">
+                      {formatBRL(Number(form.grossFreightValue) || 0)}
+                    </strong>
                   </div>
-
-                  <button
-                    type="button"
-                    onClick={() => setModalTab('diesel')}
-                    className="inline-flex items-center justify-center gap-1.5 px-3.5 py-2 rounded-xl bg-emerald-500/15 hover:bg-emerald-500/25 text-emerald-300 border border-emerald-500/30 font-bold text-xs transition"
-                  >
-                    <Fuel className="w-4 h-4" />
-                    <span>{hasModalDiesel ? 'Editar Diesel' : '+ Colocar Diesel'}</span>
-                  </button>
+                  <div>
+                    <span className="text-slate-400 block">Frete / km</span>
+                    <strong className="text-sm font-bold text-white">
+                      {formatBRL(freightPerKm)}
+                    </strong>
+                  </div>
+                  <div>
+                    <span className="text-slate-400 block">Comissão Motorista</span>
+                    <strong className="text-sm font-bold text-emerald-300">
+                      {formatBRL(
+                        form.driverCommission.trim() !== ''
+                          ? Number(form.driverCommission) || 0
+                          : suggestedCommission
+                      )}
+                    </strong>
+                  </div>
+                  <div>
+                    <span className="text-slate-400 block">Diesel Informado</span>
+                    <strong className="text-sm font-bold text-amber-300">
+                      {hasModalDiesel ? formatBRL(modalDieselAmountNum) : formatBRL(0)}
+                    </strong>
+                  </div>
                 </div>
               </>
             )}
