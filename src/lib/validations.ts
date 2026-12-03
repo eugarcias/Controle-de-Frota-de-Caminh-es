@@ -62,7 +62,7 @@ export const FuelLogSchema = z.object({
   truckId: z.string().uuid(),
   driverId: z.string().uuid(),
   date: isoDate,
-  odometer: z.number().int().positive(),
+  odometer: z.number().int().nonnegative().default(0),
   fuelType: z.enum(['DIESEL_S10', 'DIESEL_S500']).default('DIESEL_S10'),
   liters: z.number().positive(),
   pricePerLiter: z.number().positive().optional(),

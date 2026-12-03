@@ -42,9 +42,10 @@ export default function Home() {
     [data.trucks, data.fuelLogs, data.maintenanceLogs, data.trips, data.travelExpenses]
   );
 
-  const lastDieselPrice = metrics.dieselPriceTrend.at(-1)?.price ?? 6;
+  const rawLastPrice = metrics.dieselPriceTrend.at(-1)?.price ?? 6.2;
+  const lastDieselPrice = rawLastPrice >= 3 && rawLastPrice <= 15 ? rawLastPrice : 6.2;
 
-  // Transforma uma carga agendada em frete efetivo (viagem em andamento)
+  // Transforma uma carga agendada em frete efetivo (viagem em andamento, sem descontar custo estimado no frete)
   const convertScheduleToTrip = async (s: CargoSchedule) => {
     const truck = data.trucks.find((t) => t.id === s.truckId);
     const customer = data.customers.find((c) => c.id === s.customerId);
@@ -54,7 +55,6 @@ export default function Home() {
     const destCity = parsedDest?.city ?? s.destination;
     const destState = parsedDest?.state ?? 'RS';
 
-    const fuel = (s.distanceKm / (metrics.fleetAverageKmL || 2.1)) * lastDieselPrice;
     const trip: FreightTrip = {
       id: newId(),
       truckId: truck.id,
@@ -76,7 +76,7 @@ export default function Home() {
       tollCosts: 0,
       loadingUnloadingCosts: 0,
       otherExpenses: 0,
-      netFreightValue: Number((s.freightValue - fuel).toFixed(2)),
+      netFreightValue: s.freightValue,
       paymentTerms: customer ? `${customer.paymentTermsDays} dias` : undefined,
       notes: s.notes,
       driverCommission: s.driverCommission ?? null,
@@ -174,6 +174,8 @@ export default function Home() {
             onAdd={(t) => addItem('trips', t)}
             onUpdate={(id, patch) => updateItem('trips', id, patch)}
             onRemove={(id) => removeItem('trips', id)}
+            onAddFuelLog={addFuelLog}
+            onRemoveFuelLog={(id) => removeItem('fuelLogs', id)}
             onAddCustomer={(c) => addItem('customers', c)}
             onAddDriver={(d) => addItem('drivers', d)}
             onAddTruck={(t) => addItem('trucks', t)}

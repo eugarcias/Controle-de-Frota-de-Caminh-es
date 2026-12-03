@@ -201,13 +201,16 @@ export async function createResource(slug: string, req: Request) {
     let data: any = cfg.schema.parse(await req.json());
     if (cfg.beforeSave) data = cfg.beforeSave(data);
 
-    // Evita duplicidade em lançamentos de abastecimento
+    // Evita duplicidade apenas em clique duplo imediato (últimos 2 min com mesmos dados)
     if (slug === 'fuel-logs') {
+      const twoMinAgo = new Date(Date.now() - 2 * 60 * 1000);
       const existing = await prisma.fuelLog.findFirst({
         where: {
           truckId: data.truckId,
           odometer: data.odometer,
           liters: data.liters,
+          totalAmount: data.totalAmount,
+          createdAt: { gte: twoMinAgo },
         },
       });
       if (existing) {

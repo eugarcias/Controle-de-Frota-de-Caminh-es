@@ -37,7 +37,7 @@ const emptyData: FleetData = {
   travelExpenses: [],
 };
 
-const FLEET_CACHE_KEY = 'vsm.admin.fleetCache.v2';
+const FLEET_CACHE_KEY = 'vsm.admin.fleetCache.v3';
 
 const PATHS: Record<keyof FleetData, string> = {
   trucks: '/api/trucks',
