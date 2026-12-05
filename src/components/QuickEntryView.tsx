@@ -17,6 +17,7 @@ import {
 import { Truck, Driver, FuelLog, MonthlyFuelPerformance } from '@/types';
 import { calculateMonthlyFuelPerformance } from '@/lib/calc';
 import { formatBRL, formatDate } from '@/components/ui';
+import { useDieselParams, calcLitersByAvgPrice } from '@/lib/dieselParams';
 
 interface QuickEntryViewProps {
   trucks: Truck[];
@@ -39,11 +40,12 @@ export const QuickEntryView: React.FC<QuickEntryViewProps> = ({
   onSubmitLog,
   onRemoveLog,
 }) => {
+  const { params: dieselParams } = useDieselParams();
   const [truckId, setTruckId] = useState(trucks[0]?.id || '');
   const [driverId, setDriverId] = useState(drivers[0]?.id || '');
   const [odometer, setOdometer] = useState<number>(trucks[0]?.currentOdometer || 0);
-  const [liters, setLiters] = useState<number>(550);
-  const [totalAmount, setTotalAmount] = useState<number>(3272.5);
+  const [liters, setLiters] = useState<number>(100);
+  const [totalAmount, setTotalAmount] = useState<number>(610);
   const [gasStationName, setGasStationName] = useState<string>('Posto Rodovia');
   const [logDateTime, setLogDateTime] = useState<string>(nowLocalDateTime);
   const [submitting, setSubmitting] = useState<boolean>(false);
@@ -208,7 +210,7 @@ export const QuickEntryView: React.FC<QuickEntryViewProps> = ({
   };
 
   return (
-    <div className="max-w-2xl mx-auto space-y-6">
+    <div className="max-w-4xl mx-auto space-y-6">
       {/* Header Mobile-First */}
       <div className="bg-slate-900 p-6 rounded-2xl text-white shadow-md ring-1 ring-slate-800">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
@@ -448,11 +450,33 @@ export const QuickEntryView: React.FC<QuickEntryViewProps> = ({
           />
         </div>
 
-        {/* 4. Litros Abastecidos & 5. Valor Total (R$) */}
-        <div className="grid grid-cols-2 gap-3">
+        {/* 4. Valor Total (R$) -> Calcula Litros pela Média do Diesel */}
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
           <div>
             <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 uppercase mb-1">
-              Litros Abastecidos
+              Valor Total do Diesel (R$)
+            </label>
+            <input
+              type="number"
+              inputMode="decimal"
+              step="0.01"
+              min="0.01"
+              required
+              value={totalAmount}
+              onChange={(e) => {
+                const v = Number(e.target.value);
+                setTotalAmount(v);
+                if (v > 0 && dieselParams.avgPricePerLiter > 0) {
+                  setLiters(calcLitersByAvgPrice(v, dieselParams.avgPricePerLiter));
+                }
+              }}
+              className="w-full text-base font-bold p-3 bg-slate-50 dark:bg-[#0b111a] text-slate-900 dark:text-slate-100 rounded-xl ring-1 ring-slate-200 dark:ring-slate-700 focus:ring-2 focus:ring-emerald-500 focus:outline-none"
+              placeholder="Ex: 610.00"
+            />
+          </div>
+          <div>
+            <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 uppercase mb-1">
+              Litros (dividido p/ R$ {dieselParams.avgPricePerLiter.toFixed(2).replace('.', ',')}/L)
             </label>
             <input
               type="number"
@@ -463,23 +487,7 @@ export const QuickEntryView: React.FC<QuickEntryViewProps> = ({
               value={liters}
               onChange={(e) => setLiters(Number(e.target.value))}
               className="w-full text-base font-bold p-3 bg-slate-50 dark:bg-[#0b111a] text-slate-900 dark:text-slate-100 rounded-xl ring-1 ring-slate-200 dark:ring-slate-700 focus:ring-2 focus:ring-emerald-500 focus:outline-none"
-              placeholder="Ex: 550"
-            />
-          </div>
-          <div>
-            <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 uppercase mb-1">
-              Valor Total (R$)
-            </label>
-            <input
-              type="number"
-              inputMode="decimal"
-              step="0.01"
-              min="0.01"
-              required
-              value={totalAmount}
-              onChange={(e) => setTotalAmount(Number(e.target.value))}
-              className="w-full text-base font-bold p-3 bg-slate-50 dark:bg-[#0b111a] text-slate-900 dark:text-slate-100 rounded-xl ring-1 ring-slate-200 dark:ring-slate-700 focus:ring-2 focus:ring-emerald-500 focus:outline-none"
-              placeholder="Ex: 3272.50"
+              placeholder="Calculado automaticamente"
             />
           </div>
         </div>

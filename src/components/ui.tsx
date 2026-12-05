@@ -51,11 +51,13 @@ export function Modal({
   title,
   subtitle,
   onClose,
+  size = 'lg',
   children,
 }: {
   title: string;
   subtitle?: string;
   onClose: () => void;
+  size?: 'md' | 'lg' | 'xl';
   children: React.ReactNode;
 }) {
   useEffect(() => {
@@ -64,29 +66,44 @@ export function Modal({
     return () => window.removeEventListener('keydown', onKey);
   }, [onClose]);
 
+  const maxWidthCls =
+    size === 'xl'
+      ? 'sm:max-w-5xl'
+      : size === 'md'
+        ? 'sm:max-w-xl'
+        : 'sm:max-w-3xl';
+
   return (
     <div
-      className="fixed inset-0 z-[60] flex items-end sm:items-center justify-center bg-black/70 backdrop-blur-sm p-0 sm:p-4"
+      className="fixed inset-0 z-[60] flex items-end sm:items-center justify-center bg-black/75 backdrop-blur-sm p-0 sm:p-6"
       role="dialog"
       aria-modal="true"
       aria-label={title}
     >
-      <div className="bg-white dark:bg-[#111926] text-slate-900 dark:text-slate-100 w-full sm:max-w-3xl max-h-[92vh] max-h-[92dvh] overflow-y-auto overscroll-contain rounded-t-2xl sm:rounded-2xl shadow-2xl border-t-4 border-emerald-500 border-x border-b border-transparent dark:border-slate-800">
-        <div className="sticky top-0 bg-white dark:bg-[#111926] flex items-start justify-between gap-3 p-4 sm:p-5 border-b border-slate-100 dark:border-slate-800 z-10">
+      <div
+        className={`bg-white dark:bg-[#111926] text-slate-900 dark:text-slate-100 w-full ${maxWidthCls} max-h-[92vh] max-h-[92dvh] overflow-y-auto overscroll-contain rounded-t-2xl sm:rounded-3xl shadow-2xl border-t-4 border-emerald-500 border-x border-b border-slate-200/80 dark:border-slate-800`}
+      >
+        <div className="sticky top-0 bg-white/95 dark:bg-[#111926]/95 backdrop-blur-md flex items-start justify-between gap-3 px-4 py-4 sm:px-7 sm:py-5 border-b border-slate-100 dark:border-slate-800 z-10">
           <div>
-            <h2 className="text-lg font-bold text-slate-900 dark:text-zinc-100">{title}</h2>
-            {subtitle && <p className="text-xs text-slate-500 dark:text-zinc-400 mt-0.5">{subtitle}</p>}
+            <h2 className="text-lg sm:text-xl font-extrabold text-slate-900 dark:text-zinc-100 tracking-tight">
+              {title}
+            </h2>
+            {subtitle && (
+              <p className="text-xs text-slate-500 dark:text-zinc-400 mt-0.5">{subtitle}</p>
+            )}
           </div>
           <button
             type="button"
             onClick={onClose}
             aria-label="Fechar"
-            className="p-2 rounded-lg hover:bg-slate-100 dark:hover:bg-zinc-800 text-slate-500 dark:text-zinc-400"
+            className="p-2 rounded-xl hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-500 dark:text-zinc-400 transition"
           >
             <X className="w-5 h-5" />
           </button>
         </div>
-        <div className="p-4 sm:p-5 pb-[calc(1rem+env(safe-area-inset-bottom))] sm:pb-5">{children}</div>
+        <div className="p-4 sm:p-7 pb-[calc(1.25rem+env(safe-area-inset-bottom))] sm:pb-7">
+          {children}
+        </div>
       </div>
     </div>
   );

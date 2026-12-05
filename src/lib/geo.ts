@@ -3,6 +3,9 @@ export const BR_STATES = [
   'PB', 'PR', 'PE', 'PI', 'RJ', 'RN', 'RS', 'RO', 'RR', 'SC', 'SP', 'SE', 'TO',
 ] as const;
 
+/** UFs habilitadas para operação de destino (Região Sul) */
+export const DESTINATION_STATES = ['PR', 'SC', 'RS'] as const;
+
 /**
  * Extrai cidade e UF de textos como "Belo Horizonte - MG" ou "Santos - SP (Porto)".
  * Retorna null quando não consegue identificar uma UF válida.

@@ -104,8 +104,8 @@ export default function Home() {
       <Navbar activeTab={activeTab} setActiveTab={setActiveTab} />
 
       {error && (
-        <div role="alert" className="bg-rose-50 border-b border-rose-200 text-rose-900 text-sm">
-          <div className="max-w-7xl mx-auto px-4 py-3 flex flex-wrap items-center justify-between gap-3">
+        <div role="alert" className="lg:pl-64 xl:pl-72 bg-rose-50 dark:bg-rose-950/60 border-b border-rose-200 dark:border-rose-800 text-rose-900 dark:text-rose-200 text-sm">
+          <div className="max-w-[1600px] mx-auto px-4 lg:px-8 py-3 flex flex-wrap items-center justify-between gap-3">
             <span>
               <strong>Aviso:</strong> {error}
             </span>
@@ -121,8 +121,9 @@ export default function Home() {
         </div>
       )}
 
-      {/* pb extra no celular: espaço para o menu inferior fixo + área segura do iPhone */}
-      <main className="flex-1 max-w-7xl w-full mx-auto px-3 pt-4 pb-[calc(6rem+env(safe-area-inset-bottom))] sm:px-6 sm:pt-6 lg:pb-6">
+      {/* Workspace com recuo da Sidebar no Desktop e pb extra no celular para menu inferior */}
+      <div className="flex-1 flex flex-col lg:pl-64 xl:pl-72">
+        <main className="flex-1 max-w-[1600px] w-full mx-auto px-3 pt-4 pb-[calc(6rem+env(safe-area-inset-bottom))] sm:px-6 sm:pt-6 lg:px-8 lg:py-7">
         {activeTab === 'dashboard' && (
           <DashboardView
             trucks={data.trucks}
@@ -243,11 +244,12 @@ export default function Home() {
             onRemove={(key, id) => removeItem(key, id)}
           />
         )}
-      </main>
+        </main>
 
-      <footer className="hidden lg:block bg-[#0b111a] text-slate-400 border-t border-emerald-500/30 py-4 text-center text-xs">
-        <span className="text-emerald-400 font-extrabold">VSM Garcia</span> • Controle de Frota • &copy; 2026
-      </footer>
+        <footer className="hidden lg:block bg-white/50 dark:bg-[#0b111a] text-slate-400 border-t border-slate-200/80 dark:border-slate-800/90 py-4 text-center text-xs">
+          <span className="text-emerald-600 dark:text-emerald-400 font-extrabold">VSM Garcia</span> • Controle Operacional de Frota • &copy; 2026
+        </footer>
+      </div>
     </div>
   );
 }

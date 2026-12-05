@@ -1,7 +1,7 @@
 'use client';
 
 import React, { useMemo, useState } from 'react';
-import { CalendarClock, Plus, ArrowRight, Package, Route, Play, Trash2, AlertTriangle, UserPlus, UserCheck, Loader2, BellRing, Pencil, MessageSquare } from 'lucide-react';
+import { CalendarClock, Plus, ArrowRight, Package, Route, Play, Trash2, AlertTriangle, UserPlus, UserCheck, Loader2, BellRing, Pencil, MessageSquare, X } from 'lucide-react';
 import { CargoSchedule, Customer, Driver, ScheduleStatus, Truck } from '@/types';
 import {
   Field,
@@ -14,6 +14,9 @@ import {
   formatBRL,
   newId,
 } from '@/components/ui';
+import { Combobox } from '@/components/ui/combobox';
+import { DESTINATION_STATES, splitDestination } from '@/lib/geo';
+import { useCargoTypes } from '@/lib/cargoTypes';
 
 interface Props {
   schedules: CargoSchedule[];
@@ -49,10 +52,12 @@ const emptyForm = {
   customerPhone: '',
   customerCnpj: '',
   customerCity: '',
-  customerState: '',
+  customerState: 'RS',
   truckId: '',
   driverId: '',
   origin: '',
+  destinationCity: '',
+  destinationState: 'RS',
   destination: '',
   distanceKm: '',
   cargoDescription: '',
@@ -76,6 +81,11 @@ export const CargoScheduleView: React.FC<Props> = ({
   onRemove,
   onConvert,
 }) => {
+  const existingCargos = useMemo(() => schedules.map((s) => s.cargoDescription), [schedules]);
+  const { cargoOptions, addCargoItem } = useCargoTypes(existingCargos);
+  const [quickCargoOpen, setQuickCargoOpen] = useState(false);
+  const [quickCargoText, setQuickCargoText] = useState('');
+
   const [open, setOpen] = useState(false);
   const [editingId, setEditingId] = useState<string | null>(null);
   const [form, setForm] = useState(emptyForm);
@@ -145,8 +155,10 @@ export const CargoScheduleView: React.FC<Props> = ({
 
   const openModal = () => {
     setEditingId(null);
+    setQuickCargoOpen(false);
     setForm({
       ...emptyForm,
+      cargoDescription: cargoOptions[0]?.value ?? 'Cerveja',
       pickupDate: new Date().toISOString().slice(0, 10),
     });
     setSaveError(null);
@@ -155,14 +167,22 @@ export const CargoScheduleView: React.FC<Props> = ({
 
   const openEditModal = (s: CargoSchedule) => {
     setEditingId(s.id);
+    setQuickCargoOpen(false);
     const cust = customers.find((c) => c.id === s.customerId);
     const timePart = s.pickupDate.includes('T') ? s.pickupDate.slice(11, 16) : '07:00';
+    const parsed = splitDestination(s.destination);
+    const destState =
+      parsed?.state && (DESTINATION_STATES as readonly string[]).includes(parsed.state)
+        ? parsed.state
+        : 'RS';
     setForm({
       ...emptyForm,
       customerName: cust?.name ?? '',
       truckId: s.truckId ?? '',
       driverId: s.driverId ?? '',
       origin: s.origin,
+      destinationCity: parsed?.city ?? s.destination,
+      destinationState: destState,
       destination: s.destination,
       distanceKm: String(s.distanceKm || ''),
       cargoDescription: s.cargoDescription,
@@ -232,6 +252,11 @@ export const CargoScheduleView: React.FC<Props> = ({
       }
 
       // 2) Agendamento (Criação ou Edição)
+      const destCity = form.destinationCity.trim() || form.destination.trim();
+      const destState = (form.destinationState || 'RS').trim().toUpperCase();
+      const fullDestination = destCity.includes(' - ') ? destCity : `${destCity} - ${destState}`;
+      addCargoItem(form.cargoDescription.trim());
+
       const pickupIso = `${form.pickupDate}T${form.pickupTime || '07:00'}:00.000Z`;
       const deliveryIso = form.deliveryDate ? `${form.deliveryDate}T12:00:00.000Z` : null;
       const commissionValue =
@@ -245,7 +270,7 @@ export const CargoScheduleView: React.FC<Props> = ({
           truckId: form.truckId || null,
           driverId: form.driverId || null,
           origin: form.origin.trim(),
-          destination: form.destination.trim(),
+          destination: fullDestination,
           distanceKm: Number(form.distanceKm),
           cargoDescription: form.cargoDescription.trim(),
           cargoWeightKg: Number(form.cargoWeightKg) || 0,
@@ -266,7 +291,7 @@ export const CargoScheduleView: React.FC<Props> = ({
         truckId: form.truckId || null,
         driverId: form.driverId || null,
         origin: form.origin.trim(),
-        destination: form.destination.trim(),
+        destination: fullDestination,
         distanceKm: Number(form.distanceKm),
         cargoDescription: form.cargoDescription.trim(),
         cargoWeightKg: Number(form.cargoWeightKg) || 0,
@@ -442,8 +467,9 @@ export const CargoScheduleView: React.FC<Props> = ({
 
       {open && (
         <Modal
+          size="xl"
           title={editingId ? 'Editar Agendamento de Carga' : 'Agendar Carga'}
-          subtitle="Defina horário, destino, motorista e instruções — o motorista será notificado imediatamente no painel dele."
+          subtitle="Defina horário, destino (PR, SC ou RS), carga e instruções — o motorista selecionado verá exclusivamente na agenda dele."
           onClose={() => {
             setOpen(false);
             setEditingId(null);
@@ -514,21 +540,24 @@ export const CargoScheduleView: React.FC<Props> = ({
                       <input className={inputCls} value={form.customerCity} onChange={set('customerCity')} />
                     </Field>
                     <Field label="UF">
-                      <input
-                        maxLength={2}
-                        autoCapitalize="characters"
-                        className={`${inputCls} uppercase`}
+                      <select
+                        className={inputCls}
                         value={form.customerState}
                         onChange={set('customerState')}
-                        placeholder="SP"
-                      />
+                      >
+                        {DESTINATION_STATES.map((uf) => (
+                          <option key={uf} value={uf}>
+                            {uf}
+                          </option>
+                        ))}
+                      </select>
                     </Field>
                   </div>
                 </fieldset>
               )}
             </div>
 
-            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+            <div className="grid grid-cols-1 sm:grid-cols-4 gap-3">
               <Field label="Caminhão (opcional)">
                 <select className={inputCls} value={form.truckId} onChange={set('truckId')}>
                   <option value="">A definir</option>
@@ -541,7 +570,8 @@ export const CargoScheduleView: React.FC<Props> = ({
               </Field>
               <Field
                 label="Motorista"
-                hint="Apenas este motorista verá esta carga agendada no app."
+                hint="Apenas este motorista verá no app."
+                className="sm:col-span-2"
               >
                 <select className={inputCls} value={form.driverId} onChange={set('driverId')}>
                   <option value="">A definir (oculto p/ motoristas)</option>
@@ -555,17 +585,87 @@ export const CargoScheduleView: React.FC<Props> = ({
               <Field label="Distância (km)">
                 <input required type="number" inputMode="numeric" min="1" className={inputCls} value={form.distanceKm} onChange={set('distanceKm')} />
               </Field>
-              <Field label="Origem">
-                <input required className={inputCls} value={form.origin} onChange={set('origin')} />
+              <Field label="Origem *">
+                <input required className={inputCls} value={form.origin} onChange={set('origin')} placeholder="Cidade de origem" />
               </Field>
-              <Field label="Destino">
-                <input required className={inputCls} value={form.destination} onChange={set('destination')} />
+              <Field label="Cidade de Destino / Descarga *" className="sm:col-span-2">
+                <input required className={inputCls} value={form.destinationCity} onChange={set('destinationCity')} placeholder="Cidade de descarga" />
+              </Field>
+              <Field label="UF de Destino *">
+                <select required className={inputCls} value={form.destinationState} onChange={set('destinationState')}>
+                  {DESTINATION_STATES.map((uf) => (
+                    <option key={uf} value={uf}>
+                      {uf}
+                    </option>
+                  ))}
+                </select>
+              </Field>
+              <Field
+                label="Selecionar Carga *"
+                hint="Escolha da lista ou clique em '+ Incluir na hora'"
+                className="sm:col-span-3"
+              >
+                <Combobox
+                  options={cargoOptions}
+                  value={form.cargoDescription}
+                  onChange={(val) => setForm((f) => ({ ...f, cargoDescription: val }))}
+                  placeholder="Selecione o tipo de carga..."
+                  searchPlaceholder="Buscar ou digitar nova carga..."
+                  createLabel="+ Incluir na hora"
+                  onCreate={(search) => {
+                    if (search.trim()) {
+                      const added = addCargoItem(search);
+                      if (added) setForm((f) => ({ ...f, cargoDescription: added }));
+                    } else {
+                      setQuickCargoText('');
+                      setQuickCargoOpen(true);
+                    }
+                  }}
+                />
+                {quickCargoOpen && (
+                  <div className="mt-2 flex items-center gap-2 p-2.5 rounded-xl bg-emerald-500/10 border border-emerald-500/30">
+                    <input
+                      autoFocus
+                      className={`${inputCls} flex-1`}
+                      value={quickCargoText}
+                      onChange={(e) => setQuickCargoText(e.target.value)}
+                      placeholder="Digite o nome da nova carga"
+                      onKeyDown={(e) => {
+                        if (e.key === 'Enter') {
+                          e.preventDefault();
+                          const added = addCargoItem(quickCargoText);
+                          if (added) {
+                            setForm((f) => ({ ...f, cargoDescription: added }));
+                            setQuickCargoOpen(false);
+                          }
+                        }
+                      }}
+                    />
+                    <button
+                      type="button"
+                      onClick={() => {
+                        const added = addCargoItem(quickCargoText);
+                        if (added) {
+                          setForm((f) => ({ ...f, cargoDescription: added }));
+                          setQuickCargoOpen(false);
+                        }
+                      }}
+                      className="px-3.5 py-2 rounded-xl bg-emerald-500 text-slate-950 text-xs font-extrabold shrink-0"
+                    >
+                      Incluir
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setQuickCargoOpen(false)}
+                      className="p-2 text-slate-400 hover:text-white"
+                    >
+                      <X className="w-4 h-4" />
+                    </button>
+                  </div>
+                )}
               </Field>
               <Field label="Peso (kg)">
-                <input required type="number" inputMode="numeric" min="1" className={inputCls} value={form.cargoWeightKg} onChange={set('cargoWeightKg')} />
-              </Field>
-              <Field label="Carga" className="sm:col-span-3">
-                <input required className={inputCls} value={form.cargoDescription} onChange={set('cargoDescription')} placeholder="O que será transportado" />
+                <input required type="number" inputMode="numeric" min="0" className={inputCls} value={form.cargoWeightKg} onChange={set('cargoWeightKg')} />
               </Field>
               <Field label="Data da coleta">
                 <input required type="date" className={inputCls} value={form.pickupDate} onChange={set('pickupDate')} />
