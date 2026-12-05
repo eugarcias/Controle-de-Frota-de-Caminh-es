@@ -212,6 +212,12 @@ model Truck {
   profiles         UserProfile[]
   travelExpenses   TravelExpense[]
 
+  // Conjunto: carroceria atualmente engatada neste cavalo mecânico
+  currentTrailerId String?  @unique @map("current_trailer_id") @db.Uuid
+  currentTrailer   Trailer? @relation("CurrentTrailer", fields: [currentTrailerId], references: [id])
+  couplings        CouplingHistory[]
+  installments     VehicleInstallment[]
+
   @@map("trucks")
 }
 
@@ -747,6 +753,8 @@ model FuelLog {
   gasStationName  String     @map("gas_station_name")
   receiptPhotoUrl String?    @map("receipt_photo_url")
   // Auditoria da leitura por IA (/api/ocr-fuel)
+  // Rascunho enviado pelo motorista (foto + hodômetro) para o Admin completar
+  isDraft         Boolean    @default(false) @map("is_draft")
   ocrExtracted    Boolean    @default(false) @map("ocr_extracted")
   ocrRawJson      Json?      @map("ocr_raw_json")
   createdAt       DateTime   @default(now()) @map("created_at")
@@ -1054,4 +1062,90 @@ model TravelExpense {
   @@index([truckId])
   @@index([driverId, date])
   @@map("travel_expenses")
+}
+
+// ============================================================
+// Conjuntos (Cavalo + Carroceria) e Contas a Pagar de Financiamento
+// Obs.: o model Truck representa o CAVALO MECÂNICO (unidade tratora).
+// ============================================================
+enum TrailerType {
+  BAU
+  SIDER
+  GRANELEIRO
+  CACAMBA
+  PRANCHA
+  PORTA_CONTAINER
+  OUTRO
+}
+
+enum TrailerStatus {
+  ATIVO
+  MANUTENCAO
+  PATIO
+}
+
+enum AssetType {
+  TRACTOR
+  TRAILER
+}
+
+enum InstallmentStatus {
+  PENDENTE
+  PAGO
+  ATRASADO
+}
+
+model Trailer {
+  id        String        @id @default(uuid()) @db.Uuid
+  plate     String        @unique
+  type      TrailerType   @default(BAU)
+  axles     Int           @default(3)
+  brand     String        @default("")
+  year      Int           @default(0)
+  status    TrailerStatus @default(ATIVO)
+  createdAt DateTime      @default(now()) @map("created_at")
+
+  tractor      Truck?   @relation("CurrentTrailer")
+  couplings    CouplingHistory[]
+  installments VehicleInstallment[]
+
+  @@map("trailers")
+}
+
+model CouplingHistory {
+  id                 String    @id @default(uuid()) @db.Uuid
+  tractorId          String    @map("tractor_id") @db.Uuid
+  trailerId          String    @map("trailer_id") @db.Uuid
+  coupledAt          DateTime  @default(now()) @map("coupled_at")
+  uncoupledAt        DateTime? @map("uncoupled_at")
+  odometerAtCoupling Int       @default(0) @map("odometer_at_coupling")
+
+  tractor Truck   @relation(fields: [tractorId], references: [id], onDelete: Cascade)
+  trailer Trailer @relation(fields: [trailerId], references: [id], onDelete: Cascade)
+
+  @@index([tractorId, coupledAt])
+  @@index([trailerId, coupledAt])
+  @@map("coupling_history")
+}
+
+model VehicleInstallment {
+  id                String            @id @default(uuid()) @db.Uuid
+  assetType         AssetType         @map("asset_type")
+  tractorId         String?           @map("tractor_id") @db.Uuid
+  trailerId         String?           @map("trailer_id") @db.Uuid
+  description       String
+  installmentNumber Int               @default(1) @map("installment_number")
+  totalInstallments Int               @default(1) @map("total_installments")
+  amount            Decimal           @db.Decimal(12, 2)
+  dueDate           DateTime          @map("due_date")
+  paidAt            DateTime?         @map("paid_at")
+  status            InstallmentStatus @default(PENDENTE)
+  barcodeOrNotes    String?           @map("barcode_or_notes")
+  createdAt         DateTime          @default(now()) @map("created_at")
+
+  tractor Truck?   @relation(fields: [tractorId], references: [id], onDelete: Cascade)
+  trailer Trailer? @relation(fields: [trailerId], references: [id], onDelete: Cascade)
+
+  @@index([dueDate, status])
+  @@map("vehicle_installments")
 }

@@ -29,6 +29,7 @@ export async function GET() {
           brand: true,
           currentOdometer: true,
           status: true,
+          currentTrailer: { select: { id: true, plate: true, type: true, axles: true } },
         },
         orderBy: { plate: 'asc' },
       }),

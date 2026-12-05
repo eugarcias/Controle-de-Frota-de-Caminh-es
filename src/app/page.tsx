@@ -9,6 +9,8 @@ import { MaintenanceView } from '@/components/MaintenanceView';
 import { CargoScheduleView } from '@/components/CargoScheduleView';
 import { RegistrationsView } from '@/components/RegistrationsView';
 import { DriverProductionView } from '@/components/DriverProductionView';
+import { FleetSetsView } from '@/components/FleetSetsView';
+import { ReportsView } from '@/components/ReportsView';
 import { computeDashboardMetrics } from '@/mock-data';
 import { useFleetStore } from '@/lib/store';
 import { newId } from '@/components/ui';
@@ -224,6 +226,19 @@ export default function Home() {
             onAdd={(m) => addItem('maintenanceLogs', m)}
             onUpdate={(id, patch) => updateItem('maintenanceLogs', id, patch)}
             onRemove={(id) => removeItem('maintenanceLogs', id)}
+          />
+        )}
+
+        {activeTab === 'fleet-sets' && <FleetSetsView />}
+
+        {activeTab === 'reports' && (
+          <ReportsView
+            trucks={data.trucks}
+            drivers={data.drivers}
+            trips={data.trips}
+            fuelLogs={data.fuelLogs}
+            maintenanceLogs={data.maintenanceLogs}
+            travelExpenses={data.travelExpenses}
           />
         )}
 

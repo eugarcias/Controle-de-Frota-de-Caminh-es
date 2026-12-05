@@ -116,6 +116,7 @@ export async function getMonthlyTruckFuelPerformance(params: {
   const agg = await prisma.fuelLog.aggregate({
     where: {
       truckId,
+      isDraft: false,
       date: {
         gte: start,
         lt: end,
@@ -163,6 +164,7 @@ export async function getFleetMonthlyFuelPerformance(params: {
     prisma.fuelLog.groupBy({
       by: ['truckId'],
       where: {
+        isDraft: false,
         date: {
           gte: start,
           lt: end,

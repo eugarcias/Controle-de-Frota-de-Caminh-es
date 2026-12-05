@@ -25,6 +25,8 @@ interface ResourceConfig {
   schema: z.ZodObject<any>;
   dateFields?: string[];
   orderBy: Record<string, 'asc' | 'desc'>;
+  /** Filtro fixo aplicado nas listagens (ex.: ocultar rascunhos). */
+  where?: Record<string, any>;
   beforeSave?: (data: any) => any;
   afterCreate?: (row: any) => Promise<void>;
 }
@@ -43,6 +45,7 @@ export const resources: Record<string, ResourceConfig> = {
     model: 'fuelLog',
     clientKey: 'fuelLogs',
     schema: FuelLogSchema,
+    where: { isDraft: false },
     dateFields: ['date'],
     orderBy: { date: 'desc' },
     beforeSave: (d) => {
@@ -184,7 +187,7 @@ export async function listResource(slug: string) {
   const cfg = resources[slug];
   if (!cfg) return notFound();
   try {
-    const rows = await delegate(cfg).findMany({ orderBy: cfg.orderBy });
+    const rows = await delegate(cfg).findMany({ where: cfg.where, orderBy: cfg.orderBy });
     return NextResponse.json(serialize(rows));
   } catch (e) {
     return fail(e);
@@ -342,7 +345,7 @@ export async function loadFleet(): Promise<Record<string, any[]>> {
   const entries = await Promise.all(
     Object.values(resources).map(async (cfg) => [
       cfg.clientKey,
-      serialize(await delegate(cfg).findMany({ orderBy: cfg.orderBy })),
+      serialize(await delegate(cfg).findMany({ where: cfg.where, orderBy: cfg.orderBy })),
     ])
   );
   return Object.fromEntries(entries) as Record<string, any[]>;

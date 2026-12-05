@@ -5,7 +5,7 @@ type Role = 'ADMIN' | 'DRIVER';
 
 const PUBLIC_PATHS = ['/login'];
 const DRIVER_PAGE_PREFIXES = ['/app/driver'];
-const DRIVER_API_PREFIXES = ['/api/driver'];
+const DRIVER_API_PREFIXES = ['/api/driver', '/api/ocr-fuel'];
 const DRIVER_HOME = '/app/driver';
 
 const startsWithAny = (path: string, prefixes: string[]) =>

@@ -18,6 +18,8 @@ import {
   Moon,
   User,
   SlidersHorizontal,
+  Container,
+  FileText,
 } from 'lucide-react';
 import { createSupabaseBrowser } from '@/lib/supabase/browser';
 import { useTheme } from '@/components/ThemeProvider';
@@ -71,6 +73,20 @@ export const NAV_ITEMS = [
     short: 'Oficina',
     subtitle: 'Controle preventivo, trocas de óleo, peças e alertas por KM',
     icon: Wrench,
+  },
+  {
+    id: 'fleet-sets',
+    label: 'Frota & Financiamentos',
+    short: 'Frota',
+    subtitle: 'Cavalo + carroceria engatados, histórico de engates e parcelas dos veículos',
+    icon: Container,
+  },
+  {
+    id: 'reports',
+    label: 'Relatórios PDF',
+    short: 'Relatório',
+    subtitle: 'Baixe o desempenho da frota em PDF filtrando por período, caminhão e motorista',
+    icon: FileText,
   },
   {
     id: 'registrations',
@@ -392,7 +408,7 @@ export const Navbar: React.FC<NavbarProps> = ({ activeTab, setActiveTab }) => {
         className="lg:hidden fixed bottom-0 inset-x-0 z-50 bg-[#0b111a]/95 backdrop-blur-md border-t border-emerald-500/20 pb-[env(safe-area-inset-bottom)]"
         aria-label="Menu móvel"
       >
-        <div className="grid grid-cols-7 max-w-2xl mx-auto">
+        <div className="flex overflow-x-auto max-w-2xl mx-auto [scrollbar-width:none]">
           {NAV_ITEMS.map((item) => {
             const Icon = item.icon;
             const isActive = activeTab === item.id;
@@ -402,7 +418,7 @@ export const Navbar: React.FC<NavbarProps> = ({ activeTab, setActiveTab }) => {
                 onClick={() => go(item.id)}
                 aria-current={isActive ? 'page' : undefined}
                 aria-label={item.label}
-                className={`flex flex-col items-center justify-center gap-1 min-h-[56px] px-0.5 text-[10px] font-bold transition-colors ${
+                className={`flex flex-col items-center justify-center gap-1 min-h-[56px] px-0.5 min-w-[4.25rem] flex-1 text-[10px] font-bold transition-colors ${
                   isActive ? 'text-emerald-400' : 'text-slate-400 active:text-white'
                 }`}
               >

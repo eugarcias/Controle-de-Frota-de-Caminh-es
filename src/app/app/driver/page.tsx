@@ -63,6 +63,7 @@ interface DriverTruck {
   model: string;
   brand?: string;
   currentOdometer: number;
+  currentTrailer?: { id: string; plate: string; type: string; axles: number } | null;
 }
 
 interface DriverTrip {
@@ -930,6 +931,9 @@ function TruckAndStatusHeader({
             <p className="text-xs text-slate-600 dark:text-slate-400 font-semibold">
               Painel: {selectedTruck.currentOdometer.toLocaleString('pt-BR')} km
             </p>
+            <p className="text-[11px] font-bold text-emerald-700 dark:text-emerald-300">
+              Carreta: {selectedTruck.currentTrailer ? selectedTruck.currentTrailer.plate : 'nenhuma engatada'}
+            </p>
           </div>
         </div>
 
@@ -1267,7 +1271,7 @@ function CargoTabView({
   const scheduledLoads = (ctx.scheduledLoads ?? []).filter(
     (s) => (s.status ?? 'AGENDADA') === 'AGENDADA' && Boolean(myDriverId) && s.driverId === myDriverId
   );
-  const recentCompletedTrips = (ctx.recentTrips ?? []).filter(
+  const allDoneTrips = (ctx.tripHistory ?? ctx.recentTrips ?? []).filter(
     (t) => t.id !== activeTrip?.id && t.status === 'CONCLUIDO'
   );
 
@@ -1806,52 +1810,48 @@ function CargoTabView({
         </form>
       )}
 
-      {/* Últimas Cargas Realizadas pelo Motorista (com opção de Corrigir Informações) */}
-      {recentCompletedTrips.length > 0 && !editingTrip && (
-        <div className="bg-white rounded-xl border border-zinc-200 p-4 space-y-2.5 shadow-sm">
-          <div className="flex items-center justify-between">
-            <h3 className="text-xs font-extrabold text-zinc-700 uppercase tracking-wider">
-              Suas Últimas Cargas Lançadas
+      {/* Todas as cargas realizadas: só o essencial (destino, km percorrido e comissão) */}
+      {allDoneTrips.length > 0 && !editingTrip && (
+        <div className="bg-white dark:bg-[#111926] rounded-2xl border border-zinc-200 dark:border-emerald-500/20 shadow-sm overflow-hidden">
+          <div className="flex items-center justify-between px-4 pt-4 pb-2">
+            <h3 className="text-xs font-extrabold text-zinc-700 dark:text-slate-300 uppercase tracking-wider">
+              Cargas realizadas ({allDoneTrips.length})
             </h3>
-            <span className="text-[11px] text-zinc-500">Toque em Corrigir se precisar ajustar</span>
+            <span className="text-[11px] font-bold text-emerald-700 dark:text-emerald-300">
+              Comissão total: {formatBRL(allDoneTrips.reduce((a, t) => a + (Number(t.commission) || 0), 0))}
+            </span>
           </div>
-
-          <div className="space-y-2">
-            {recentCompletedTrips.slice(0, 4).map((t) => (
-              <div
-                key={t.id}
-                className="p-3 rounded-xl bg-zinc-50 border border-zinc-200 flex items-center justify-between gap-2 text-xs"
-              >
-                <div className="min-w-0">
-                  <p className="font-extrabold text-black truncate">
-                    {t.cargoDescription || 'Frete'} • {t.origin} → {t.destination}
-                  </p>
-                  <p className="text-zinc-500 truncate">
-                    {t.startDate ? formatDate(t.startDate) : ''} • {t.customerName}
-                  </p>
-                  {t.notes && (
-                    <p className="text-amber-800 font-medium truncate mt-0.5">
-                      Obs: {t.notes}
+          <div className="divide-y divide-zinc-100 dark:divide-slate-800">
+            {allDoneTrips.map((t) => {
+              const km = Number(t.distanceKm) || (t.finalKm ? Math.max(0, t.finalKm - (t.initialKm ?? 0)) : 0);
+              return (
+                <div key={t.id} className="px-4 py-3 flex items-center gap-3">
+                  <div className="min-w-0 flex-1">
+                    <p className="text-sm font-extrabold text-black dark:text-white truncate">{t.destination}</p>
+                    <p className="text-[11px] font-semibold text-zinc-500 dark:text-slate-400">
+                      {t.startDate ? formatDate(t.startDate) : ''} • {km.toLocaleString('pt-BR')} km
                     </p>
-                  )}
+                  </div>
+                  <strong className="text-sm font-extrabold text-emerald-700 dark:text-emerald-300 shrink-0">
+                    {formatBRL(Number(t.commission) || 0)}
+                  </strong>
+                  <button
+                    type="button"
+                    onClick={() => openEditTrip(t)}
+                    aria-label="Corrigir lançamento"
+                    className="shrink-0 p-2 rounded-lg border border-zinc-200 dark:border-slate-700 text-zinc-600 dark:text-slate-300"
+                  >
+                    <Pencil className="w-3.5 h-3.5" />
+                  </button>
                 </div>
-                <button
-                  type="button"
-                  onClick={() => openEditTrip(t)}
-                  className="shrink-0 inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-white border border-zinc-300 text-black font-bold hover:border-black"
-                >
-                  <Pencil className="w-3 h-3" />
-                  <span>Corrigir</span>
-                </button>
-              </div>
-            ))}
+              );
+            })}
           </div>
         </div>
       )}
     </div>
   );
 }
-
 /* ---------------- ABA 2: PAINEL DE AGENDA DO MOTORISTA (Horários, Destinos e Observações do Admin) ---------------- */
 
 function AgendaTabView({
@@ -2221,47 +2221,43 @@ function ExpenseTabView({
     <div className="space-y-3.5">
       {/* Resumo Financeiro Diário do Motorista */}
       <div className="grid grid-cols-2 gap-2.5">
-        <div className="bg-white rounded-xl border border-zinc-200 p-3.5 shadow-sm">
-          <span className="text-[10px] font-bold uppercase tracking-wider text-zinc-500 block">
-            Despesas de Hoje
-          </span>
-          <span className="text-lg font-extrabold text-black mt-0.5 block">
-            {formatBRL(summary.todayTotal)}
-          </span>
-          <span className="text-[11px] text-zinc-500">Acumulado no dia</span>
+        <div className="rounded-2xl p-4 shadow-sm bg-gradient-to-br from-emerald-500 to-teal-400 text-slate-950">
+          <span className="text-[10px] font-extrabold uppercase tracking-wider opacity-80 block">Despesas de hoje</span>
+          <span className="text-xl font-black mt-0.5 block">{formatBRL(summary.todayTotal)}</span>
+          <span className="text-[11px] font-semibold opacity-80">Acumulado no dia</span>
         </div>
-
-        <div className="bg-white rounded-xl border border-zinc-200 p-3.5 shadow-sm">
-          <span className="text-[10px] font-bold uppercase tracking-wider text-zinc-500 block">
-            {activeTrip ? 'Gasto na Carga Atual' : 'Acumulado no Mês'}
+        <div className="rounded-2xl p-4 shadow-sm bg-white dark:bg-[#111926] border border-zinc-200 dark:border-emerald-500/20">
+          <span className="text-[10px] font-extrabold uppercase tracking-wider text-zinc-500 dark:text-slate-400 block">
+            {activeTrip ? 'Gasto na carga atual' : 'Acumulado no mês'}
           </span>
-          <span className="text-lg font-extrabold text-black mt-0.5 block">
+          <span className="text-xl font-black text-black dark:text-white mt-0.5 block">
             {formatBRL(activeTrip ? summary.activeTripTotal : summary.monthTotal)}
           </span>
-          <span className="text-[11px] text-zinc-500 truncate block">
-            {activeTrip
-              ? `${activeTrip.origin} → ${activeTrip.destination}`
-              : 'Total registrado no mês'}
+          <span className="text-[11px] font-semibold text-zinc-500 dark:text-slate-400 truncate block">
+            {activeTrip ? `${activeTrip.origin} → ${activeTrip.destination}` : 'Total registrado no mês'}
           </span>
         </div>
       </div>
 
-      {/* Formulário de Lançamento Rápido de Despesa Diária */}
+      {/* Formulário de lançamento de despesa */}
       <form
         onSubmit={submit}
-        className="bg-white rounded-xl border border-zinc-200 p-4 space-y-3.5 shadow-sm"
+        className="bg-white dark:bg-[#111926] rounded-2xl border border-zinc-200 dark:border-emerald-500/20 p-4 space-y-5 shadow-sm"
       >
-        <div className="border-b border-zinc-100 pb-2">
-          <h2 className="text-base font-extrabold text-black">Lançar Despesa Diária</h2>
-          <p className="text-xs text-zinc-500">
-            Integrado direto ao acerto da viagem e ao painel da empresa
-          </p>
+        <div className="flex items-center gap-3">
+          <span className="w-10 h-10 rounded-xl bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 flex items-center justify-center">
+            <Receipt className="w-5 h-5" />
+          </span>
+          <div>
+            <h2 className="text-base font-extrabold text-black dark:text-white leading-tight">Lançar despesa</h2>
+            <p className="text-xs text-zinc-500 dark:text-slate-400">Vai direto para o acerto da viagem</p>
+          </div>
         </div>
 
-        {/* Seleção rápida por botões com ícone */}
+        {/* 1. Tipo de gasto */}
         <div>
-          <label className={labelCls}>Escolha o Tipo de Gasto</label>
-          <div className="grid grid-cols-3 sm:grid-cols-4 gap-2">
+          <label className={labelCls}>1. Tipo de gasto</label>
+          <div className="grid grid-cols-4 gap-2">
             {CATEGORIES.map((c) => {
               const Icon = c.icon;
               const selected = category === c.value;
@@ -2270,13 +2266,14 @@ function ExpenseTabView({
                   key={c.value}
                   type="button"
                   onClick={() => setCategory(c.value)}
-                  className={`flex flex-col items-center justify-center gap-1 p-2.5 rounded-xl border text-xs font-bold transition ${
+                  aria-pressed={selected}
+                  className={`flex flex-col items-center justify-center gap-1.5 py-3 px-1 rounded-2xl border-2 text-[11px] font-extrabold transition active:scale-95 ${
                     selected
-                      ? 'bg-black text-white border-black shadow-sm'
-                      : 'bg-zinc-50 text-zinc-800 border-zinc-200 hover:bg-zinc-100'
+                      ? 'bg-emerald-500 text-slate-950 border-emerald-500 shadow-md shadow-emerald-500/30'
+                      : 'bg-zinc-50 dark:bg-slate-900/60 text-zinc-700 dark:text-slate-300 border-zinc-200 dark:border-slate-700'
                   }`}
                 >
-                  <Icon className="w-4 h-4 shrink-0" />
+                  <Icon className="w-5 h-5 shrink-0" />
                   <span className="truncate max-w-full">{c.short}</span>
                 </button>
               );
@@ -2284,88 +2281,123 @@ function ExpenseTabView({
           </div>
         </div>
 
-        {/* Vínculo com a Carga Atual */}
-        {ctx.trips.length > 0 && (
-          <div>
-            <label className={labelCls}>Vincular à Carga / Viagem</label>
-            <select
-              className={fieldCls}
-              value={tripId}
-              onChange={(e) => setTripId(e.target.value)}
-            >
-              {ctx.trips.map((t) => (
-                <option key={t.id} value={t.id}>
-                  {t.cargoDescription ? `${t.cargoDescription}: ` : ''}
-                  {t.origin} → {t.destination}
-                </option>
-              ))}
-              <option value="">Sem vínculo com carga específica (Despesa Avulsa)</option>
-            </select>
-          </div>
-        )}
-
-        <div className="grid grid-cols-2 gap-3">
-          <div>
-            <label className={labelCls}>Valor (R$) *</label>
+        {/* 2. Valor em destaque */}
+        <div>
+          <label className={labelCls}>2. Valor</label>
+          <div className="relative">
+            <span className="absolute left-4 top-1/2 -translate-y-1/2 text-lg font-extrabold text-emerald-600 dark:text-emerald-400">
+              R$
+            </span>
             <input
               required
               type="number"
               inputMode="decimal"
               step="0.01"
               min="0.01"
-              className={fieldCls}
+              className={`${fieldCls} !h-16 !text-3xl !font-black !pl-14`}
               value={amount}
               onChange={(e) => setAmount(e.target.value)}
               placeholder="0,00"
             />
           </div>
-          <div>
-            <label className={labelCls}>Data</label>
+          <div className="mt-2 flex gap-2">
+            {[10, 20, 50, 100].map((v) => (
+              <button
+                key={v}
+                type="button"
+                onClick={() => setAmount(String((Number(amount) || 0) + v))}
+                className="flex-1 h-9 rounded-xl border border-zinc-200 dark:border-slate-700 bg-zinc-50 dark:bg-slate-900/60 text-xs font-extrabold text-zinc-700 dark:text-slate-300 active:scale-95 transition"
+              >
+                +{v}
+              </button>
+            ))}
+          </div>
+        </div>
+
+        {/* 3. Data */}
+        <div>
+          <label className={labelCls}>3. Data</label>
+          <div className="grid grid-cols-[auto_auto_1fr] gap-2">
+            {[
+              ['Hoje', 0],
+              ['Ontem', 1],
+            ].map(([label, back]) => {
+              const d = new Date();
+              d.setDate(d.getDate() - Number(back));
+              const iso = new Date(d.getTime() - d.getTimezoneOffset() * 60000).toISOString().slice(0, 10);
+              const active = date === iso;
+              return (
+                <button
+                  key={String(label)}
+                  type="button"
+                  onClick={() => setDate(iso)}
+                  className={`h-12 px-4 rounded-xl border-2 text-sm font-extrabold transition ${
+                    active
+                      ? 'bg-emerald-500 text-slate-950 border-emerald-500'
+                      : 'bg-white dark:bg-slate-900/60 text-zinc-700 dark:text-slate-300 border-zinc-200 dark:border-slate-700'
+                  }`}
+                >
+                  {label}
+                </button>
+              );
+            })}
             <input
               required
               type="date"
               max={today()}
-              className={fieldCls}
+              className={`${fieldCls} !h-12`}
               value={date}
               onChange={(e) => setDate(e.target.value)}
             />
           </div>
         </div>
 
+        {/* Vínculo com a carga */}
+        {ctx.trips.length > 0 && (
+          <div>
+            <label className={labelCls}>Carga / viagem</label>
+            <select className={fieldCls} value={tripId} onChange={(e) => setTripId(e.target.value)}>
+              {ctx.trips.map((t) => (
+                <option key={t.id} value={t.id}>
+                  {t.cargoDescription ? `${t.cargoDescription}: ` : ''}
+                  {t.origin} → {t.destination}
+                </option>
+              ))}
+              <option value="">Despesa avulsa (sem carga)</option>
+            </select>
+          </div>
+        )}
+
         <div>
-          <label className={labelCls}>Observação / Local (Opcional)</label>
+          <label className={labelCls}>Observação (opcional)</label>
           <input
             className={fieldCls}
             value={description}
             onChange={(e) => setDescription(e.target.value)}
-            placeholder="Descrição rápida (opcional)"
+            placeholder="Ex.: almoço no posto, pedágio BR-116"
           />
         </div>
 
         <div>
-          <label className={labelCls}>Foto do Comprovante (Opcional)</label>
+          <label className={labelCls}>Comprovante (opcional)</label>
           {preview ? (
-            <div className="flex items-center gap-3 rounded-xl bg-zinc-50 p-2.5 border border-zinc-200">
+            <div className="flex items-center gap-3 rounded-2xl bg-zinc-50 dark:bg-slate-900/60 p-2.5 border border-zinc-200 dark:border-slate-700">
               {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img
-                src={preview}
-                alt="Comprovante"
-                className="w-14 h-14 object-cover rounded-lg border border-zinc-300"
-              />
-              <span className="flex-1 text-xs font-semibold text-zinc-800">Foto anexada</span>
+              <img src={preview} alt="Comprovante" className="w-16 h-16 object-cover rounded-xl border border-zinc-300" />
+              <span className="flex-1 text-xs font-bold text-zinc-800 dark:text-slate-200">Foto anexada</span>
               <button
                 type="button"
                 onClick={() => pick(null)}
                 aria-label="Remover foto"
-                className="p-2 text-zinc-500 hover:text-black"
+                className="p-2 text-zinc-500 hover:text-black dark:hover:text-white"
               >
                 <X className="w-5 h-5" />
               </button>
             </div>
           ) : (
-            <label className="flex h-12 sm:h-14 cursor-pointer items-center justify-center gap-2 rounded-xl border-2 border-dashed border-zinc-300 bg-zinc-50 text-xs sm:text-sm font-bold text-zinc-700 hover:border-black active:bg-zinc-100 transition">
-              <Camera className="w-4 h-4 text-black" />
-              <span>Tirar Foto do Recibo</span>
+            <label className="flex h-16 cursor-pointer items-center justify-center gap-2.5 rounded-2xl border-2 border-dashed border-emerald-500/50 bg-emerald-50 dark:bg-emerald-500/10 text-sm font-extrabold text-emerald-700 dark:text-emerald-300 active:scale-[0.99] transition">
+              <Camera className="w-5 h-5" />
+              <span>Tirar foto do recibo</span>
               <input
                 type="file"
                 accept="image/*"
@@ -2377,9 +2409,13 @@ function ExpenseTabView({
           )}
         </div>
 
-        <button type="submit" disabled={busy} className={submitBtnCls}>
-          {busy ? <Loader2 className="w-5 h-5 animate-spin" /> : <Receipt className="w-5 h-5" />}
-          <span>{busy ? 'Gravando…' : 'SALVAR DESPESA DIÁRIA'}</span>
+        <button
+          type="submit"
+          disabled={busy}
+          className="w-full h-14 inline-flex items-center justify-center gap-2 rounded-2xl bg-gradient-to-r from-emerald-500 to-teal-400 text-slate-950 text-base font-black shadow-lg shadow-emerald-500/30 active:scale-[0.99] transition disabled:opacity-40"
+        >
+          {busy ? <Loader2 className="w-5 h-5 animate-spin" /> : <CheckCircle2 className="w-5 h-5" />}
+          <span>{busy ? 'Gravando…' : `SALVAR ${amount ? formatBRL(Number(amount) || 0) : 'DESPESA'}`}</span>
         </button>
       </form>
 
@@ -2445,41 +2481,60 @@ function FuelForm({
   onDone: (msg: string, newOdometer?: number) => void;
   onError: (msg: string) => void;
 }) {
+  const MAX_JUMP_KM = 2500;
   const [recordId, setRecordId] = useState(() => crypto.randomUUID());
-  const [dateTime, setDateTime] = useState(nowLocalInput);
   const [odometer, setOdometer] = useState('');
   const [liters, setLiters] = useState('');
   const [totalAmount, setTotalAmount] = useState('');
   const [file, setFile] = useState<File | null>(null);
   const [preview, setPreview] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const [reading, setReading] = useState(false);
+  const [askJump, setAskJump] = useState<{ km: number; draft: boolean } | null>(null);
 
-  const pick = (f: File | null) => {
+  const lastKm = truck.currentOdometer;
+  const numOdo = Number(odometer) || 0;
+  const numLiters = Number(liters.replace(',', '.')) || 0;
+  const numTotal = Number(totalAmount.replace(',', '.')) || 0;
+  const unitPrice = numLiters > 0 && numTotal > 0 ? numTotal / numLiters : 0;
+  const lowerThanLast = lastKm > 0 && numOdo > 0 && numOdo < lastKm;
+  const hasPhoto = !!file;
+
+  /** Foto do cupom + leitura automática (OCR existente) para pré-preencher litros/valor. */
+  const pick = async (f: File | null) => {
     setFile(f);
     setPreview((old) => {
       if (old) URL.revokeObjectURL(old);
       return f ? URL.createObjectURL(f) : null;
     });
+    if (!f || !navigator.onLine) return;
+    setReading(true);
+    try {
+      const fd = new FormData();
+      fd.append('file', f);
+      const res = await fetch('/api/ocr-fuel', { method: 'POST', body: fd });
+      if (!res.ok) return;
+      const d = await res.json();
+      if (d.liters && Number(d.liters) > 0 && !liters) setLiters(String(Number(d.liters)));
+      if (d.totalAmount && Number(d.totalAmount) > 0 && !totalAmount) setTotalAmount(String(Number(d.totalAmount)));
+      if (d.odometer && Number(d.odometer) > 0 && !odometer) setOdometer(String(Number(d.odometer)));
+    } catch {
+      /* OCR é opcional: o motorista pode digitar */
+    } finally {
+      setReading(false);
+    }
   };
 
-  const numLiters = Number(liters) || 0;
-  const numTotal = Number(totalAmount) || 0;
-  const unitPrice = numLiters > 0 && numTotal > 0 ? numTotal / numLiters : 0;
+  const reset = () => {
+    setRecordId(crypto.randomUUID());
+    setOdometer('');
+    setLiters('');
+    setTotalAmount('');
+    setAskJump(null);
+    void pick(null);
+  };
 
-  const submit = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (busy) return;
-
-    const numOdo = Number(odometer);
-    if (!numOdo || numOdo <= 0) {
-      onError('Digite o KM do painel do caminhão.');
-      return;
-    }
-    if (numLiters <= 0 || numTotal <= 0) {
-      onError('Informe a quantidade de litros e o valor total.');
-      return;
-    }
-
+  const send = async (draft: boolean) => {
     setBusy(true);
     try {
       let receiptPhotoUrl: string | null = null;
@@ -2503,28 +2558,27 @@ function FuelForm({
         }
       }
 
-      const isoDate = dateTime ? new Date(dateTime).toISOString() : new Date().toISOString();
-
       const res = await postDriverAction('/api/driver/fuel', {
         id: recordId,
         truckId: truck.id,
-        date: isoDate,
+        date: new Date().toISOString(),
         odometer: numOdo,
-        liters: numLiters,
-        totalAmount: Number(numTotal.toFixed(2)),
-        pricePerLiter: Number((numTotal / numLiters).toFixed(3)),
+        draft,
+        ...(draft && !(numLiters > 0 && numTotal > 0)
+          ? {}
+          : {
+              liters: numLiters,
+              totalAmount: Number(numTotal.toFixed(2)),
+              pricePerLiter: Number((numTotal / numLiters).toFixed(3)),
+            }),
         receiptPhotoUrl,
         ...(offlinePhotoDataUrl ? { _offlinePhotoDataUrl: offlinePhotoDataUrl } : {}),
       });
 
-      setRecordId(crypto.randomUUID());
-      setDateTime(nowLocalInput());
-      setOdometer('');
-      setLiters('');
-      setTotalAmount('');
-      pick(null);
-
-      if (res.queued) {
+      reset();
+      if (draft) {
+        onDone('Rascunho enviado. O administrador vai conferir os dados.');
+      } else if (res.queued) {
         onDone('Abastecimento salvo no aparelho.', numOdo);
       } else {
         onDone('Abastecimento registrado com sucesso.', numOdo);
@@ -2536,56 +2590,97 @@ function FuelForm({
     }
   };
 
+  /** Valida (hodômetro) antes de enviar. */
+  const attempt = (draft: boolean, jumpConfirmed = false) => {
+    if (busy) return;
+    if (!numOdo) return onError('Digite o KM do painel do caminhão.');
+    if (lowerThanLast)
+      return onError(`O KM não pode ser menor que o último registrado (${lastKm.toLocaleString('pt-BR')} km).`);
+    if (draft) {
+      if (!hasPhoto) return onError('Tire a foto do cupom para salvar como rascunho.');
+    } else if (numLiters <= 0 || numTotal <= 0) {
+      return onError('Informe os litros e o valor total.');
+    }
+    const jump = lastKm > 0 ? numOdo - lastKm : 0;
+    if (jump > MAX_JUMP_KM && !jumpConfirmed) {
+      setAskJump({ km: jump, draft });
+      return;
+    }
+    setAskJump(null);
+    void send(draft);
+  };
+
   return (
     <div className="space-y-3.5">
       <form
-        onSubmit={submit}
-        className="bg-white rounded-xl border border-zinc-200 p-4 space-y-3.5 shadow-sm"
+        onSubmit={(e) => {
+          e.preventDefault();
+          attempt(false);
+        }}
+        className="bg-white dark:bg-[#111926] rounded-2xl border border-zinc-200 dark:border-emerald-500/20 p-4 space-y-4 shadow-sm"
       >
-        <div className="border-b border-zinc-100 pb-2">
-          <h2 className="text-base font-extrabold text-black">Abastecimento</h2>
-          <p className="text-xs text-zinc-500">Dados do cupom fiscal e painel</p>
+        {/* Conjunto atual: cavalo + carreta */}
+        <div className="flex items-center gap-2 rounded-xl bg-zinc-50 dark:bg-slate-900/60 border border-zinc-200 dark:border-slate-700 px-3 py-2.5">
+          <TruckIcon className="w-5 h-5 text-emerald-600 dark:text-emerald-400 shrink-0" />
+          <div className="min-w-0 text-sm font-extrabold text-black dark:text-white truncate">
+            {truck.plate}
+            <span className="mx-1.5 text-zinc-400">+</span>
+            {truck.currentTrailer ? (
+              <span>{truck.currentTrailer.plate}</span>
+            ) : (
+              <span className="font-semibold text-zinc-500">sem carreta</span>
+            )}
+          </div>
         </div>
 
+        {/* 1. Hodômetro */}
         <div>
-          <label className={labelCls}>
-            KM Atual no Painel (último: {truck.currentOdometer.toLocaleString('pt-BR')} km)
-          </label>
+          <label className={labelCls}>Hodômetro atual (km)</label>
           <input
             required
             type="number"
             inputMode="numeric"
-            min={truck.currentOdometer > 0 ? truck.currentOdometer : 1}
-            className={fieldCls}
+            className={`${fieldCls} !h-16 !text-2xl text-center ${lowerThanLast ? '!border-rose-500' : ''}`}
             value={odometer}
-            onChange={(e) => setOdometer(e.target.value)}
-            placeholder="KM no painel"
+            onChange={(e) => {
+              setOdometer(e.target.value);
+              setAskJump(null);
+            }}
+            placeholder="000000"
           />
+          <p className="mt-1.5 text-xs font-semibold text-zinc-500 dark:text-slate-400">
+            Último KM registrado:{' '}
+            <strong className="text-black dark:text-white">{lastKm.toLocaleString('pt-BR')}</strong>
+          </p>
+          {lowerThanLast && (
+            <p className="mt-1 text-xs font-bold text-rose-600 dark:text-rose-400">
+              KM menor que o último registrado. Confira o painel do caminhão.
+            </p>
+          )}
         </div>
 
+        {/* 2 e 3. Litros e valor */}
         <div className="grid grid-cols-2 gap-3">
           <div>
             <label className={labelCls}>Litros</label>
             <input
-              required
               type="number"
               inputMode="decimal"
               step="0.01"
-              min="1"
+              min="0"
               className={fieldCls}
               value={liters}
               onChange={(e) => setLiters(e.target.value)}
-              placeholder="Quantidade (L)"
+              placeholder="0,00"
             />
           </div>
           <div>
-            <label className={labelCls}>Valor Total (R$)</label>
+            <label className={labelCls}>Valor total (R$)</label>
             <input
-              required
               type="number"
               inputMode="decimal"
               step="0.01"
-              min="0.01"
+              min="0"
               className={fieldCls}
               value={totalAmount}
               onChange={(e) => setTotalAmount(e.target.value)}
@@ -2593,85 +2688,113 @@ function FuelForm({
             />
           </div>
         </div>
+        {unitPrice > 0 && (
+          <p className="-mt-1 text-[11px] font-semibold text-zinc-500 dark:text-slate-400">
+            Preço/litro calculado: R$ {unitPrice.toFixed(3).replace('.', ',')}
+          </p>
+        )}
 
+        {/* 4. Foto do cupom */}
         <div>
-          <label className={labelCls}>Foto do Cupom (Opcional)</label>
+          <label className={labelCls}>Foto do cupom / nota</label>
           {preview ? (
-            <div className="flex items-center gap-3 rounded-xl bg-zinc-50 p-2.5 border border-zinc-200">
+            <div className="flex items-center gap-3 rounded-xl bg-zinc-50 dark:bg-slate-900/60 p-2.5 border border-zinc-200 dark:border-slate-700">
               {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img
-                src={preview}
-                alt="Recibo"
-                className="w-14 h-14 object-cover rounded-lg border border-zinc-300"
-              />
-              <span className="flex-1 text-xs font-semibold text-zinc-800">Foto anexada</span>
+              <img src={preview} alt="Cupom" className="w-16 h-16 object-cover rounded-lg border border-zinc-300" />
+              <span className="flex-1 text-xs font-bold text-zinc-800 dark:text-slate-200">
+                {reading ? (
+                  <span className="inline-flex items-center gap-1.5">
+                    <Loader2 className="w-3.5 h-3.5 animate-spin" /> Lendo cupom...
+                  </span>
+                ) : (
+                  'Foto anexada'
+                )}
+              </span>
               <button
                 type="button"
-                onClick={() => pick(null)}
+                onClick={() => void pick(null)}
                 aria-label="Remover foto"
-                className="p-2 text-zinc-500 hover:text-black"
+                className="p-2 text-zinc-500 hover:text-black dark:hover:text-white"
               >
                 <X className="w-5 h-5" />
               </button>
             </div>
           ) : (
-            <label className="flex h-12 sm:h-14 cursor-pointer items-center justify-center gap-2 rounded-xl border-2 border-dashed border-zinc-300 bg-zinc-50 text-xs sm:text-sm font-bold text-zinc-700 hover:border-black active:bg-zinc-100 transition">
-              <Camera className="w-4 h-4 text-black" />
-              <span>Tirar Foto do Cupom</span>
+            <label className="flex h-20 cursor-pointer items-center justify-center gap-2.5 rounded-2xl border-2 border-dashed border-emerald-500/60 bg-emerald-50 dark:bg-emerald-500/10 text-sm font-extrabold text-emerald-700 dark:text-emerald-300 active:scale-[0.99] transition">
+              <Camera className="w-6 h-6" />
+              <span>Tirar foto do cupom</span>
               <input
                 type="file"
                 accept="image/*"
                 capture="environment"
                 className="hidden"
-                onChange={(e) => pick(e.target.files?.[0] ?? null)}
+                onChange={(e) => void pick(e.target.files?.[0] ?? null)}
               />
             </label>
           )}
         </div>
 
-        <div>
-          <label className={labelCls}>Data e Hora</label>
-          <input
-            required
-            type="datetime-local"
-            className={fieldCls}
-            value={dateTime}
-            onChange={(e) => setDateTime(e.target.value)}
-          />
-        </div>
-
-        {unitPrice > 0 && (
-          <div className="p-3 bg-zinc-100 rounded-xl text-xs font-bold text-zinc-800 flex justify-between items-center">
-            <span>Preço calculado:</span>
-            <span>R$ {unitPrice.toFixed(2).replace('.', ',')} / Litro</span>
+        {/* Alerta de salto absurdo de hodômetro */}
+        {askJump && (
+          <div className="rounded-xl border-2 border-amber-400 bg-amber-50 dark:bg-amber-500/10 p-3 space-y-2.5">
+            <p className="text-sm font-bold text-amber-900 dark:text-amber-200 flex items-start gap-2">
+              <AlertTriangle className="w-5 h-5 shrink-0" />
+              <span>
+                Você rodou {askJump.km.toLocaleString('pt-BR')} km desde o último abastecimento. Confirma esse número?
+              </span>
+            </p>
+            <div className="grid grid-cols-2 gap-2">
+              <button
+                type="button"
+                onClick={() => setAskJump(null)}
+                className="h-11 rounded-xl border-2 border-zinc-300 bg-white text-sm font-bold text-black"
+              >
+                Corrigir
+              </button>
+              <button
+                type="button"
+                onClick={() => attempt(askJump.draft, true)}
+                className="h-11 rounded-xl bg-amber-500 text-sm font-extrabold text-black"
+              >
+                Sim, confirmo
+              </button>
+            </div>
           </div>
         )}
 
-        <button type="submit" disabled={busy} className={submitBtnCls}>
+        <button type="submit" disabled={busy || reading || lowerThanLast} className={submitBtnCls}>
           {busy ? <Loader2 className="w-5 h-5 animate-spin" /> : <Fuel className="w-5 h-5" />}
-          <span>{busy ? 'Gravando…' : 'CONFIRMAR ABASTECIMENTO'}</span>
+          <span>{busy ? 'Enviando…' : 'ENVIAR ABASTECIMENTO'}</span>
+        </button>
+
+        {/* Modo rascunho: sem tempo ou sem sinal */}
+        <button
+          type="button"
+          disabled={busy || reading || lowerThanLast || !hasPhoto || !numOdo}
+          onClick={() => attempt(true)}
+          className="w-full h-11 rounded-xl border-2 border-dashed border-zinc-300 dark:border-slate-600 text-xs font-extrabold text-zinc-700 dark:text-slate-300 disabled:opacity-40"
+        >
+          Sem tempo? Salvar só foto + KM (o admin completa)
         </button>
       </form>
 
       {recentLogs.length > 0 && (
-        <section className="bg-white rounded-xl border border-zinc-200 p-4 space-y-2 shadow-sm">
-          <h3 className="text-xs font-extrabold text-zinc-700 uppercase tracking-wider">
-            Últimos Abastecimentos ({truck.plate})
+        <section className="bg-white dark:bg-[#111926] rounded-xl border border-zinc-200 dark:border-emerald-500/20 p-4 space-y-2 shadow-sm">
+          <h3 className="text-xs font-extrabold text-zinc-700 dark:text-slate-300 uppercase tracking-wider">
+            Últimos abastecimentos ({truck.plate})
           </h3>
-          <div className="divide-y divide-zinc-100">
+          <div className="divide-y divide-zinc-100 dark:divide-slate-800">
             {recentLogs.slice(0, 5).map((f) => (
               <div key={f.id} className="py-2 flex items-center justify-between text-xs">
                 <div>
-                  <span className="font-bold text-black">
-                    {Number(f.liters).toLocaleString('pt-BR')} L •{' '}
+                  <span className="font-bold text-black dark:text-white">
+                    {Number(f.liters) > 0 ? `${Number(f.liters).toLocaleString('pt-BR')} L • ` : 'Rascunho • '}
                     {Number(f.odometer).toLocaleString('pt-BR')} km
                   </span>
-                  <span className="block text-[11px] text-zinc-500">
-                    {formatDate(f.date)}
-                  </span>
+                  <span className="block text-[11px] text-zinc-500">{formatDate(f.date)}</span>
                 </div>
-                <strong className="text-sm font-extrabold text-black">
-                  {formatBRL(f.totalAmount)}
+                <strong className="text-sm font-extrabold text-black dark:text-white">
+                  {Number(f.totalAmount) > 0 ? formatBRL(f.totalAmount) : 'Em conferência'}
                 </strong>
               </div>
             ))}
@@ -2878,7 +3001,7 @@ function DriverDashboardView({
     const km = monthTrips.reduce((a, t) => {
       const k =
         t.distanceKm ??
-        (t.finalKm && t.initialKm ? Math.max(0, t.finalKm - t.initialKm) : 0);
+        (t.finalKm && t.initialKm ? Math.max(0, t.finalKm - (t.initialKm ?? 0)) : 0);
       return a + (Number(k) || 0);
     }, 0);
     return {
