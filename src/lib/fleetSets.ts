@@ -2,18 +2,30 @@ import { z } from 'zod';
 import { prisma } from './prisma';
 
 /**
- * Regras de negócio de Conjuntos (Cavalo Mecânico + Carroceria) e Parcelas de Financiamento.
+ * Regras de negócio de Conjuntos (Cavalo Mecânico + Carroceria),
+ * Contas a Pagar (Boletos de Pneus, Manutenção, Financiamentos, Outros) e Contas a Receber.
  * O model `Truck` representa o CAVALO MECÂNICO (unidade tratora).
  */
 
 export const TRAILER_TYPES = ['BAU', 'SIDER', 'GRANELEIRO', 'CACAMBA', 'PRANCHA', 'PORTA_CONTAINER', 'OUTRO'] as const;
+
+export const DEFAULT_PAYABLE_CATEGORIES = [
+  'Financiamento / Consórcio',
+  'Pneus / Recapagem',
+  'Manutenção / Oficina',
+  'Peças e Acessórios',
+  'Seguro / IPVA / Licenciamento',
+  'Rastreador / Pedágio Mensal',
+  'Contabilidade / Impostos',
+  'Outros Boletos',
+] as const;
 
 export const TrailerSchema = z.object({
   plate: z
     .string()
     .trim()
     .min(5)
-    .transform((v) => v.toUpperCase().replace(/[^A-Z0-9]/g, '')),
+    .transform((v) => v.toUpperCase().replace(/[^A-Z0-9-]/g, '')),
   type: z.enum(TRAILER_TYPES).default('BAU'),
   axles: z.number().int().min(1).max(9).default(3),
   brand: z.string().trim().default(''),
@@ -28,28 +40,57 @@ export const CouplingSchema = z.object({
 });
 
 export const InstallmentCreateSchema = z.object({
-  assetType: z.enum(['TRACTOR', 'TRAILER']),
-  assetId: z.string().uuid(),
+  category: z.string().trim().min(1).default('Outros Boletos'),
+  supplierName: z.string().trim().optional().nullable(),
+  assetType: z.enum(['TRACTOR', 'TRAILER', 'GERAL']).default('GERAL'),
+  assetId: z.string().uuid().optional().nullable(),
   description: z.string().trim().min(2),
-  /** Valor de cada parcela */
+  /** Valor de cada boleto / parcela */
   amount: z.number().positive(),
   /** Primeiro vencimento (YYYY-MM-DD) */
   firstDueDate: z.string().min(8),
   /** Quantas parcelas gerar a partir de `startNumber` */
   count: z.number().int().min(1).max(120).default(1),
-  /** Número da primeira parcela gerada (ex.: 14 de 48) */
+  /** Número da primeira parcela gerada (ex.: 1 de 1 para boleto único, ou 14 de 48) */
   startNumber: z.number().int().min(1).default(1),
-  totalInstallments: z.number().int().min(1).max(240),
+  totalInstallments: z.number().int().min(1).max(240).default(1),
   barcodeOrNotes: z.string().trim().optional().nullable(),
 });
 
 export const InstallmentPatchSchema = z.object({
+  category: z.string().trim().min(1).optional(),
+  supplierName: z.string().trim().nullable().optional(),
   description: z.string().trim().min(2).optional(),
   amount: z.number().positive().optional(),
   dueDate: z.string().min(8).optional(),
   barcodeOrNotes: z.string().trim().nullable().optional(),
   /** true = marcar como paga agora; false = reabrir */
   paid: z.boolean().optional(),
+});
+
+export const ReceivableCreateSchema = z.object({
+  description: z.string().trim().min(2),
+  customerId: z.string().uuid().optional().nullable(),
+  customerName: z.string().trim().optional().nullable(),
+  tripId: z.string().uuid().optional().nullable(),
+  amount: z.number().positive(),
+  firstDueDate: z.string().min(8),
+  count: z.number().int().min(1).max(60).default(1),
+  startNumber: z.number().int().min(1).default(1),
+  totalInstallments: z.number().int().min(1).max(120).default(1),
+  documentNumber: z.string().trim().optional().nullable(),
+  notes: z.string().trim().optional().nullable(),
+});
+
+export const ReceivablePatchSchema = z.object({
+  description: z.string().trim().min(2).optional(),
+  customerName: z.string().trim().nullable().optional(),
+  amount: z.number().positive().optional(),
+  dueDate: z.string().min(8).optional(),
+  documentNumber: z.string().trim().nullable().optional(),
+  notes: z.string().trim().nullable().optional(),
+  /** true = confirmar recebimento; false = reabrir */
+  received: z.boolean().optional(),
 });
 
 /** Soma `months` meses preservando o dia (limitando ao último dia do mês-alvo). */
@@ -69,19 +110,29 @@ export function parseDueDate(v: string): Date {
   return new Date(iso);
 }
 
-/** Marca como ATRASADO as parcelas pendentes vencidas antes de hoje. */
+/** Atualiza automaticamente o status de vencimento em Contas a Pagar e Contas a Receber. */
 export async function refreshOverdueInstallments(): Promise<void> {
   const startOfToday = new Date();
   startOfToday.setHours(0, 0, 0, 0);
-  await prisma.vehicleInstallment.updateMany({
-    where: { status: 'PENDENTE', dueDate: { lt: startOfToday } },
-    data: { status: 'ATRASADO' },
-  });
-  // Parcelas reabertas/editadas para o futuro voltam a PENDENTE
-  await prisma.vehicleInstallment.updateMany({
-    where: { status: 'ATRASADO', dueDate: { gte: startOfToday }, paidAt: null },
-    data: { status: 'PENDENTE' },
-  });
+
+  await Promise.all([
+    prisma.vehicleInstallment.updateMany({
+      where: { status: 'PENDENTE', dueDate: { lt: startOfToday } },
+      data: { status: 'ATRASADO' },
+    }),
+    prisma.vehicleInstallment.updateMany({
+      where: { status: 'ATRASADO', dueDate: { gte: startOfToday }, paidAt: null },
+      data: { status: 'PENDENTE' },
+    }),
+    prisma.receivable.updateMany({
+      where: { status: 'ABERTO', dueDate: { lt: startOfToday } },
+      data: { status: 'VENCIDO' },
+    }),
+    prisma.receivable.updateMany({
+      where: { status: 'VENCIDO', dueDate: { gte: startOfToday }, receivedDate: null },
+      data: { status: 'ABERTO' },
+    }),
+  ]);
 }
 
 /**

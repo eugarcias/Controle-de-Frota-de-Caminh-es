@@ -20,6 +20,8 @@ import {
   SlidersHorizontal,
   Container,
   FileText,
+  ArrowUpCircle,
+  ArrowDownCircle,
 } from 'lucide-react';
 import { createSupabaseBrowser } from '@/lib/supabase/browser';
 import { useTheme } from '@/components/ThemeProvider';
@@ -29,6 +31,7 @@ import { useDieselParams } from '@/lib/dieselParams';
 interface NavbarProps {
   activeTab: string;
   setActiveTab: (tab: string) => void;
+  alertCounts?: Record<string, number>;
 }
 
 export const NAV_ITEMS = [
@@ -76,10 +79,24 @@ export const NAV_ITEMS = [
   },
   {
     id: 'fleet-sets',
-    label: 'Frota & Financiamentos',
+    label: 'Minha Frota & Engates',
     short: 'Frota',
-    subtitle: 'Cavalo + carroceria engatados, histórico de engates e parcelas dos veículos',
+    subtitle: 'Cadastro completo de cavalos mecânicos, carrocerias e conjuntos engatados',
     icon: Container,
+  },
+  {
+    id: 'payables',
+    label: 'Contas a Pagar',
+    short: 'A Pagar',
+    subtitle: 'Boletos de pneus, manutenções, financiamentos e alertas de vencimento',
+    icon: ArrowUpCircle,
+  },
+  {
+    id: 'receivables',
+    label: 'Contas a Receber',
+    short: 'A Receber',
+    subtitle: 'Fretes faturados, cobranças de clientes e alertas de recebimento',
+    icon: ArrowDownCircle,
   },
   {
     id: 'reports',
@@ -97,7 +114,7 @@ export const NAV_ITEMS = [
   },
 ];
 
-export const Navbar: React.FC<NavbarProps> = ({ activeTab, setActiveTab }) => {
+export const Navbar: React.FC<NavbarProps> = ({ activeTab, setActiveTab, alertCounts }) => {
   const [leaving, setLeaving] = useState(false);
   const [profileOpen, setProfileOpen] = useState(false);
   const [myProfile, setMyProfile] = useState<any>(null);
@@ -173,6 +190,7 @@ export const Navbar: React.FC<NavbarProps> = ({ activeTab, setActiveTab }) => {
           {NAV_ITEMS.map((item) => {
             const Icon = item.icon;
             const isActive = activeTab === item.id;
+            const badge = alertCounts?.[item.id] ?? 0;
             return (
               <button
                 key={item.id}
@@ -186,7 +204,16 @@ export const Navbar: React.FC<NavbarProps> = ({ activeTab, setActiveTab }) => {
                 }`}
               >
                 <Icon className={`w-4 h-4 shrink-0 ${isActive ? 'text-slate-950' : 'text-emerald-400/80'}`} />
-                <span className="truncate">{item.label}</span>
+                <span className="truncate flex-1 text-left">{item.label}</span>
+                {badge > 0 && (
+                  <span
+                    className={`min-w-[20px] h-5 px-1.5 rounded-full text-[10px] font-black flex items-center justify-center ${
+                      isActive ? 'bg-slate-950 text-amber-300' : 'bg-rose-500 text-white'
+                    }`}
+                  >
+                    {badge}
+                  </span>
+                )}
               </button>
             );
           })}

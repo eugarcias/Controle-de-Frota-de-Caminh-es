@@ -180,10 +180,11 @@ const catLabel = (v: string) => CATEGORIES.find((c) => c.value === v)?.label ?? 
 
 const today = () => new Date().toISOString().slice(0, 10);
 const fieldCls =
-  'w-full h-12 sm:h-14 text-base font-semibold px-4 rounded-xl bg-white text-black border-2 border-zinc-300 placeholder:text-zinc-400 focus:border-black focus:outline-none transition-colors';
-const labelCls = 'block text-xs font-bold text-zinc-700 uppercase tracking-wider mb-1.5';
+  'w-full h-12 sm:h-14 text-base font-extrabold px-4 rounded-xl bg-white dark:bg-[#0b111a] text-slate-950 dark:text-white border-2 border-slate-300 dark:border-emerald-500/40 placeholder:text-slate-400 dark:placeholder:text-slate-500 focus:border-emerald-500 dark:focus:border-emerald-400 focus:outline-none transition-colors';
+const labelCls =
+  'block text-xs font-extrabold text-slate-900 dark:text-white uppercase tracking-wider mb-1.5';
 const submitBtnCls =
-  'w-full h-12 sm:h-14 inline-flex items-center justify-center gap-2 rounded-xl bg-black hover:bg-zinc-800 text-white text-sm sm:text-base font-bold shadow-md active:scale-[0.99] transition disabled:opacity-40';
+  'w-full h-14 inline-flex items-center justify-center gap-2 rounded-2xl bg-gradient-to-r from-emerald-500 to-teal-400 hover:from-emerald-400 hover:to-teal-300 text-slate-950 text-sm sm:text-base font-black shadow-lg shadow-emerald-500/25 active:scale-[0.99] transition disabled:opacity-40';
 
 async function postDriverAction(
   url: string,
@@ -860,10 +861,10 @@ export default function DriverPage() {
               key={id}
               onClick={() => setTab(id)}
               aria-current={active ? 'page' : undefined}
-              className={`relative flex flex-col items-center justify-center gap-1 min-h-[58px] py-2 text-[10px] sm:text-[11px] font-bold transition ${
+              className={`relative flex flex-col items-center justify-center gap-1 min-h-[58px] py-2 text-[10px] sm:text-[11px] font-extrabold transition ${
                 active
-                  ? 'text-emerald-600 dark:text-emerald-400 bg-emerald-50/70 dark:bg-emerald-500/10 border-t-2 border-emerald-500 dark:border-emerald-400'
-                  : 'text-slate-500 dark:text-slate-400 active:bg-slate-50 dark:active:bg-slate-800/50'
+                  ? 'text-emerald-700 dark:text-emerald-300 bg-emerald-50 dark:bg-emerald-500/15 border-t-2 border-emerald-500 dark:border-emerald-400'
+                  : 'text-slate-700 dark:text-slate-200 active:bg-slate-100 dark:active:bg-slate-800/60'
               }`}
             >
               <div className="relative">
@@ -916,22 +917,22 @@ function TruckAndStatusHeader({
           </div>
           <div className="min-w-0">
             <div className="flex items-center gap-2">
-              <p className="text-[10px] font-bold uppercase tracking-wider text-slate-500 dark:text-emerald-400/90">
-                Caminhão Atual
+              <p className="text-[10px] font-extrabold uppercase tracking-wider text-emerald-700 dark:text-emerald-300">
+                Conjunto Atual
               </p>
               {!canChangeTruck && (
-                <span className="text-[9px] font-extrabold uppercase px-1.5 py-0.5 rounded bg-slate-200 dark:bg-slate-800 text-slate-700 dark:text-slate-300">
+                <span className="text-[9px] font-extrabold uppercase px-1.5 py-0.5 rounded bg-slate-200 dark:bg-slate-800 text-slate-800 dark:text-slate-200">
                   Fixo pelo Admin
                 </span>
               )}
             </div>
-            <p className="text-base font-extrabold text-slate-900 dark:text-white truncate">
+            <p className="text-base font-black text-slate-950 dark:text-white truncate">
               {selectedTruck.plate} — {selectedTruck.model}
             </p>
-            <p className="text-xs text-slate-600 dark:text-slate-400 font-semibold">
+            <p className="text-xs text-slate-700 dark:text-slate-200 font-bold">
               Painel: {selectedTruck.currentOdometer.toLocaleString('pt-BR')} km
             </p>
-            <p className="text-[11px] font-bold text-emerald-700 dark:text-emerald-300">
+            <p className="text-xs font-extrabold text-emerald-700 dark:text-emerald-300">
               Carreta: {selectedTruck.currentTrailer ? selectedTruck.currentTrailer.plate : 'nenhuma engatada'}
             </p>
           </div>
@@ -951,7 +952,7 @@ function TruckAndStatusHeader({
       {/* Lista de troca de caminhão */}
       {open && trucks.length > 1 && canChangeTruck && (
         <div className="px-3.5 pb-3.5 pt-2 border-t border-slate-100 dark:border-slate-800 space-y-1.5">
-          <p className="text-xs text-slate-600 dark:text-slate-400 font-medium">
+          <p className="text-xs text-slate-700 dark:text-slate-200 font-medium">
             Selecione o caminhão que está com você:
           </p>
           <div className="grid grid-cols-1 gap-1.5">
@@ -974,7 +975,7 @@ function TruckAndStatusHeader({
                   <span>
                     {t.plate} — {t.model}
                   </span>
-                  <span className={active ? 'text-slate-900 font-extrabold' : 'text-slate-600 dark:text-slate-400'}>
+                  <span className={active ? 'text-slate-900 font-extrabold' : 'text-slate-700 dark:text-slate-200'}>
                     {t.currentOdometer.toLocaleString('pt-BR')} km
                   </span>
                 </button>
@@ -999,18 +1000,20 @@ function TruckAndStatusHeader({
           <div className="min-w-0">
             {activeTrip ? (
               <>
-                <span className="font-extrabold text-slate-900 dark:text-white block truncate">
-                  Carga: {activeTrip.cargoDescription || 'Frete em Andamento'}
+                <span className="font-extrabold text-slate-950 dark:text-white block truncate">
+                  Em Rota: {activeTrip.cargoDescription || 'Carga em Andamento'}
                 </span>
-                <span className="text-[11px] text-slate-600 dark:text-slate-400 font-medium block truncate">
+                <span className="text-[11px] text-slate-700 dark:text-slate-200 font-semibold block truncate">
                   {activeTrip.origin} → {activeTrip.destination}
                 </span>
               </>
             ) : (
               <>
-                <span className="font-bold text-slate-800 dark:text-slate-200 block">Sem carga ativa informada</span>
-                <span className="text-[11px] text-emerald-600 dark:text-emerald-400 underline">
-                  Toque para informar sua carga atual
+                <span className="font-extrabold text-slate-900 dark:text-white block">
+                  Nenhuma carga em rota no momento
+                </span>
+                <span className="text-[11px] font-semibold text-emerald-700 dark:text-emerald-300">
+                  Toque para ver o painel da carga atual
                 </span>
               </>
             )}
@@ -1022,7 +1025,7 @@ function TruckAndStatusHeader({
           onClick={onGoToExpense}
           className="shrink-0 bg-white dark:bg-slate-800/80 border border-slate-200 dark:border-slate-700 rounded-lg px-2.5 py-1.5 text-right hover:border-emerald-500 transition"
         >
-          <span className="text-[10px] font-bold uppercase text-slate-500 dark:text-slate-400 block leading-none">
+          <span className="text-[10px] font-bold uppercase text-slate-700 dark:text-slate-200 block leading-none">
             Gasto Hoje
           </span>
           <span className="text-xs font-extrabold text-slate-900 dark:text-emerald-300">
@@ -1034,7 +1037,7 @@ function TruckAndStatusHeader({
   );
 }
 
-/* ---------------- ABA 1: CARGA ATUAL (O que o motorista está realizando) ---------------- */
+/* ---------------- ABA 1: CARGA ATUAL (Exclusivamente a carga que o motorista está em rota) ---------------- */
 
 function CargoTabView({
   ctx,
@@ -1055,182 +1058,19 @@ function CargoTabView({
   onOpenExpense: () => void;
   onOpenAgenda: () => void;
 }) {
-  const [showNewForm, setShowNewForm] = useState(!activeTrip);
   const [finishing, setFinishing] = useState(false);
   const [finalKm, setFinalKm] = useState('');
   const [finishNotes, setFinishNotes] = useState('');
   const [busy, setBusy] = useState(false);
 
-  // Campos para informar nova carga atual
-  const [cargoDescription, setCargoDescription] = useState('');
-  const [origin, setOrigin] = useState('');
-  const [destination, setDestination] = useState('');
-  const [customerName, setCustomerName] = useState('');
-  const [weightTons, setWeightTons] = useState('');
-  const [initialKm, setInitialKm] = useState(
-    truck.currentOdometer > 0 ? String(truck.currentOdometer) : ''
-  );
-  const [notes, setNotes] = useState('');
-
-  // Estado para Corrigir / Editar informações de um frete lançado (ativo ou recente)
-  const [editingTrip, setEditingTrip] = useState<DriverTrip | null>(null);
-  const [editCargo, setEditCargo] = useState('');
-  const [editOrigin, setEditOrigin] = useState('');
-  const [editDestination, setEditDestination] = useState('');
-  const [editCustomer, setEditCustomer] = useState('');
-  const [editWeightTons, setEditWeightTons] = useState('');
-  const [editInitialKm, setEditInitialKm] = useState('');
-  const [editFinalKm, setEditFinalKm] = useState('');
-  const [editNotes, setEditNotes] = useState('');
-
-  useEffect(() => {
-    setShowNewForm(!activeTrip);
-  }, [activeTrip]);
-
-  const openEditTrip = (trip: DriverTrip) => {
-    setEditingTrip(trip);
-    setEditCargo(trip.cargoDescription || '');
-    setEditOrigin(trip.origin || '');
-    setEditDestination(trip.destination || '');
-    setEditCustomer(trip.customerName || '');
-    setEditWeightTons(
-      trip.cargoWeightKg ? String(Number((trip.cargoWeightKg / 1000).toFixed(2))) : ''
-    );
-    setEditInitialKm(trip.initialKm ? String(trip.initialKm) : '');
-    setEditFinalKm(trip.finalKm ? String(trip.finalKm) : '');
-    setEditNotes(trip.notes || '');
-    setFinishing(false);
-  };
-
-  const handleSaveCorrection = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!editingTrip || busy) return;
-    if (!editCargo.trim() || !editOrigin.trim() || !editDestination.trim()) {
-      onError('Preencha o produto, origem e destino para salvar a correção.');
-      return;
-    }
-
-    setBusy(true);
-    try {
-      const weightKg = editWeightTons ? Math.round(Number(editWeightTons) * 1000) : null;
-      const initKmNum = editInitialKm ? Number(editInitialKm) : undefined;
-      const finKmNum = editFinalKm ? Number(editFinalKm) : undefined;
-
-      await postDriverAction(
-        '/api/driver/cargo',
-        {
-          tripId: editingTrip.id,
-          cargoDescription: editCargo.trim(),
-          origin: editOrigin.trim(),
-          destination: editDestination.trim(),
-          customerName: editCustomer.trim(),
-          cargoWeightKg: weightKg,
-          initialKm: initKmNum,
-          finalKm: finKmNum,
-          notes: editNotes.trim(),
-        },
-        'PATCH'
-      );
-      setEditingTrip(null);
-      onDone('Informações do frete corrigidas com sucesso!', finKmNum || initKmNum);
-    } catch (err) {
-      onError(err instanceof Error ? err.message : 'Erro ao corrigir informações do frete.');
-    } finally {
-      setBusy(false);
-    }
-  };
-
-  const startScheduledLoad = async (sched: ScheduledLoadItem) => {
-    if (busy) return;
-    setBusy(true);
-    try {
-      await postDriverAction('/api/driver/cargo', {
-        scheduleId: sched.id,
-        truckId: truck.id,
-        origin: sched.origin,
-        destination: sched.destination,
-        customerName: sched.customerName,
-        cargoDescription: sched.cargoDescription,
-        cargoWeightKg: sched.cargoWeightKg,
-        initialKm: truck.currentOdometer,
-        notes: sched.notes || '',
-      });
-      onDone(`Carga "${sched.cargoDescription}" iniciada!`);
-    } catch (e) {
-      onError(e instanceof Error ? e.message : 'Erro ao iniciar carga.');
-    } finally {
-      setBusy(false);
-    }
-  };
-
-  const startPlannedTrip = async (trip: DriverTrip) => {
-    if (busy) return;
-    setBusy(true);
-    try {
-      await postDriverAction('/api/driver/cargo', {
-        tripId: trip.id,
-        truckId: truck.id,
-        origin: trip.origin,
-        destination: trip.destination,
-        cargoDescription: trip.cargoDescription || 'Carga Geral',
-        initialKm: truck.currentOdometer,
-      });
-      onDone('Viagem iniciada com sucesso!');
-    } catch (e) {
-      onError(e instanceof Error ? e.message : 'Erro ao iniciar viagem.');
-    } finally {
-      setBusy(false);
-    }
-  };
-
-  const submitNewCargo = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (busy) return;
-    if (!cargoDescription.trim()) {
-      onError('Informe qual carga você está carregando.');
-      return;
-    }
-    if (!origin.trim() || !destination.trim()) {
-      onError('Informe a cidade de saída e o destino.');
-      return;
-    }
-
-    setBusy(true);
-    try {
-      const numKm = Number(initialKm) || truck.currentOdometer;
-      const numWeightKg = weightTons ? Math.round(Number(weightTons) * 1000) : null;
-
-      const res = await postDriverAction('/api/driver/cargo', {
-        id: crypto.randomUUID(),
-        truckId: truck.id,
-        origin: origin.trim(),
-        destination: destination.trim(),
-        customerName: customerName.trim(),
-        cargoDescription: cargoDescription.trim(),
-        cargoWeightKg: numWeightKg,
-        initialKm: numKm,
-        notes: notes.trim(),
-      });
-
-      setCargoDescription('');
-      setOrigin('');
-      setDestination('');
-      setCustomerName('');
-      setWeightTons('');
-      setNotes('');
-      setShowNewForm(false);
-
-      if (res.queued) {
-        onDone('Carga atual salva no aparelho.', numKm);
-      } else {
-        onDone('Carga atual registrada com sucesso!', numKm);
-      }
-    } catch (err) {
-      onError(err instanceof Error ? err.message : 'Erro ao informar carga.');
-    } finally {
-      setBusy(false);
-    }
-  };
+  const myDriverId = ctx.driver?.id;
+  const scheduledCount =
+    (ctx.scheduledLoads ?? []).filter(
+      (s) => (s.status ?? 'AGENDADA') === 'AGENDADA' && Boolean(myDriverId) && s.driverId === myDriverId
+    ).length +
+    (ctx.trips ?? []).filter(
+      (t) => t.status === 'PLANEJADO' && Boolean(myDriverId) && t.driverId === myDriverId
+    ).length;
 
   const handleFinishCargo = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -1264,595 +1104,173 @@ function CargoTabView({
     }
   };
 
-  const myDriverId = ctx.driver?.id;
-  const plannedTrips = (ctx.trips ?? []).filter(
-    (t) => t.status === 'PLANEJADO' && Boolean(myDriverId) && t.driverId === myDriverId
-  );
-  const scheduledLoads = (ctx.scheduledLoads ?? []).filter(
-    (s) => (s.status ?? 'AGENDADA') === 'AGENDADA' && Boolean(myDriverId) && s.driverId === myDriverId
-  );
-  const allDoneTrips = (ctx.tripHistory ?? ctx.recentTrips ?? []).filter(
-    (t) => t.id !== activeTrip?.id && t.status === 'CONCLUIDO'
-  );
+  if (!activeTrip) {
+    return (
+      <div className="bg-white dark:bg-[#111926] rounded-2xl border border-slate-200 dark:border-emerald-500/25 p-6 text-center space-y-3.5 shadow-sm">
+        <div className="w-14 h-14 rounded-2xl bg-emerald-500/15 border border-emerald-500/30 flex items-center justify-center mx-auto text-emerald-600 dark:text-emerald-400">
+          <Package className="w-7 h-7" />
+        </div>
+        <div className="space-y-1">
+          <h2 className="text-lg font-black text-slate-950 dark:text-white">
+            Nenhuma carga em rota no momento
+          </h2>
+          <p className="text-xs font-semibold text-slate-700 dark:text-slate-200 leading-relaxed">
+            Assim que você estiver em rota com uma carga, os dados do trajeto, produto e sua comissão aparecerão aqui.
+          </p>
+        </div>
+        {scheduledCount > 0 && (
+          <button type="button" onClick={onOpenAgenda} className={submitBtnCls}>
+            <CalendarClock className="w-5 h-5" />
+            <span>VER MINHA AGENDA ({scheduledCount})</span>
+          </button>
+        )}
+      </div>
+    );
+  }
 
   return (
     <div className="space-y-3.5">
-      {/* Modal/Painel de Correção de Informações do Frete */}
-      {editingTrip && (
-        <form
-          onSubmit={handleSaveCorrection}
-          className="bg-white rounded-xl border-2 border-black p-4 space-y-3.5 shadow-md"
-        >
-          <div className="flex items-center justify-between border-b border-zinc-200 pb-2.5">
-            <div>
-              <span className="text-[10px] font-extrabold uppercase tracking-wider text-zinc-500 block">
-                Correção de Lançamento
-              </span>
-              <h3 className="text-base font-extrabold text-black flex items-center gap-1.5">
-                <Pencil className="w-4 h-4" />
-                Corrigir Informações do Frete
-              </h3>
-            </div>
-            <button
-              type="button"
-              onClick={() => setEditingTrip(null)}
-              className="p-1.5 rounded-lg bg-zinc-100 text-zinc-700 hover:text-black"
-            >
-              <X className="w-4 h-4" />
-            </button>
-          </div>
-
-          <div>
-            <label className={labelCls}>Carga / Produto Transportado *</label>
-            <input
-              required
-              className={fieldCls}
-              value={editCargo}
-              onChange={(e) => setEditCargo(e.target.value)}
-              placeholder="Produto transportado"
-            />
-          </div>
-
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-            <div>
-              <label className={labelCls}>Cidade de Saída (Origem) *</label>
-              <input
-                required
-                className={fieldCls}
-                value={editOrigin}
-                onChange={(e) => setEditOrigin(e.target.value)}
-              />
-            </div>
-            <div>
-              <label className={labelCls}>Cidade de Entrega (Destino) *</label>
-              <input
-                required
-                className={fieldCls}
-                value={editDestination}
-                onChange={(e) => setEditDestination(e.target.value)}
-              />
-            </div>
-          </div>
-
-          <div className="grid grid-cols-2 gap-3">
-            <div>
-              <label className={labelCls}>Peso (Toneladas)</label>
-              <input
-                type="number"
-                inputMode="decimal"
-                step="0.1"
-                min="0"
-                className={fieldCls}
-                value={editWeightTons}
-                onChange={(e) => setEditWeightTons(e.target.value)}
-                placeholder="Toneladas"
-              />
-            </div>
-            <div>
-              <label className={labelCls}>Cliente / Empresa</label>
-              <input
-                className={fieldCls}
-                value={editCustomer}
-                onChange={(e) => setEditCustomer(e.target.value)}
-                placeholder="Cliente"
-              />
-            </div>
-          </div>
-
-          <div className="grid grid-cols-2 gap-3">
-            <div>
-              <label className={labelCls}>KM Inicial (Saída)</label>
-              <input
-                type="number"
-                inputMode="numeric"
-                className={fieldCls}
-                value={editInitialKm}
-                onChange={(e) => setEditInitialKm(e.target.value)}
-              />
-            </div>
-            <div>
-              <label className={labelCls}>KM Final (Chegada)</label>
-              <input
-                type="number"
-                inputMode="numeric"
-                className={fieldCls}
-                value={editFinalKm}
-                onChange={(e) => setEditFinalKm(e.target.value)}
-                placeholder="Se já entregou"
-              />
-            </div>
-          </div>
-
-          <div>
-            <label className={labelCls}>Observação do Motorista</label>
-            <textarea
-              rows={2}
-              className="w-full text-base font-semibold p-3 rounded-xl bg-white text-black border-2 border-zinc-300 placeholder:text-zinc-400 focus:border-black focus:outline-none"
-              value={editNotes}
-              onChange={(e) => setEditNotes(e.target.value)}
-              placeholder="Alguma observação sobre a carga, balança, estrada ou entrega"
-            />
-          </div>
-
-          <div className="flex gap-2 pt-1">
-            <button
-              type="button"
-              onClick={() => setEditingTrip(null)}
-              className="flex-1 h-12 rounded-xl bg-zinc-100 border border-zinc-300 text-xs font-bold text-zinc-800"
-            >
-              Cancelar
-            </button>
-            <button
-              type="submit"
-              disabled={busy}
-              className="flex-1 h-12 rounded-xl bg-black text-white text-xs font-bold flex items-center justify-center gap-1.5"
-            >
-              {busy ? (
-                <Loader2 className="w-4 h-4 animate-spin" />
-              ) : (
-                <CheckCircle2 className="w-4 h-4" />
-              )}
-              <span>Salvar Correção</span>
-            </button>
-          </div>
-        </form>
-      )}
-
-      {/* Cartão da Carga em Andamento */}
-      {activeTrip && !editingTrip && (
-        <div className="bg-white rounded-xl border-2 border-black p-4 shadow-sm space-y-3.5">
-          <div className="flex items-start justify-between gap-2 border-b border-zinc-100 pb-3">
-            <div>
-              <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-black text-white text-[11px] font-bold uppercase tracking-wider">
-                <span className="w-2 h-2 rounded-full bg-emerald-400 animate-pulse" />
-                Carga em Andamento
-              </span>
-              <h2 className="text-lg font-extrabold text-black mt-2">
-                {activeTrip.cargoDescription || 'Frete em Trânsito'}
-              </h2>
-              {activeTrip.customerName && (
-                <p className="text-xs font-semibold text-zinc-600">
-                  Cliente: {activeTrip.customerName}
-                </p>
-              )}
-            </div>
-            <div className="flex flex-col items-end gap-1.5">
-              <CommissionTag
-                value={activeTrip.commission}
-                isEstimate={activeTrip.commissionIsEstimate}
-              />
-              {activeTrip.cargoWeightKg ? (
-                <span className="bg-zinc-100 text-black font-extrabold text-xs px-2.5 py-1 rounded-lg border border-zinc-200">
-                  {(activeTrip.cargoWeightKg / 1000).toFixed(1).replace('.', ',')} t
-                </span>
-              ) : null}
-              <button
-                type="button"
-                onClick={() => openEditTrip(activeTrip)}
-                className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-zinc-100 hover:bg-zinc-200 text-black border border-zinc-300 text-[11px] font-bold"
-              >
-                <Pencil className="w-3 h-3" />
-                <span>Corrigir / Editar</span>
-              </button>
-            </div>
-          </div>
-
-          <div className="bg-zinc-50 rounded-xl p-3 border border-zinc-200 space-y-2">
-            <div className="flex items-center gap-2 text-sm font-bold text-black">
-              <MapPin className="w-4 h-4 shrink-0 text-zinc-700" />
-              <span>{activeTrip.origin}</span>
-              <ArrowRight className="w-4 h-4 shrink-0 text-zinc-400" />
-              <span>{activeTrip.destination}</span>
-            </div>
-            <div className="flex flex-wrap items-center justify-between text-xs text-zinc-600 pt-1 border-t border-zinc-200/70">
-              <span>
-                KM Saída:{' '}
-                <strong className="text-black">
-                  {(activeTrip.initialKm || truck.currentOdometer).toLocaleString('pt-BR')} km
-                </strong>
-              </span>
-              <span>
-                Despesas na viagem:{' '}
-                <strong className="text-black">{formatBRL(activeTripExpenseTotal)}</strong>
-              </span>
-            </div>
-          </div>
-
-          {activeTrip.notes && (
-            <div className="flex items-start gap-2 rounded-xl bg-amber-50 border border-amber-200 p-3 text-xs text-amber-950">
-              <MessageSquare className="w-4 h-4 text-amber-600 shrink-0 mt-0.5" />
-              <div>
-                <span className="font-extrabold uppercase text-[10px] text-amber-800 block">
-                  Observação da Carga
-                </span>
-                <span className="font-semibold">{activeTrip.notes}</span>
-              </div>
-            </div>
-          )}
-
-          {!finishing ? (
-            <div className="grid grid-cols-2 gap-2.5 pt-1">
-              <button
-                type="button"
-                onClick={onOpenExpense}
-                className="h-12 rounded-xl bg-zinc-100 hover:bg-zinc-200 text-black font-bold text-xs flex items-center justify-center gap-1.5 border border-zinc-300"
-              >
-                <Receipt className="w-4 h-4" />
-                <span>+ Despesa da Carga</span>
-              </button>
-              <button
-                type="button"
-                onClick={() => {
-                  setFinishing(true);
-                  setFinalKm('');
-                  setFinishNotes(activeTrip.notes || '');
-                }}
-                className="h-12 rounded-xl bg-black hover:bg-zinc-800 text-white font-bold text-xs flex items-center justify-center gap-1.5"
-              >
-                <Flag className="w-4 h-4" />
-                <span>Finalizar Entrega</span>
-              </button>
-            </div>
-          ) : (
-            <form
-              onSubmit={handleFinishCargo}
-              className="bg-zinc-100 rounded-xl p-3.5 space-y-3 border border-zinc-300"
-            >
-              <p className="text-xs font-extrabold text-black uppercase">
-                Confirmar Entrega / Conclusão da Carga
+      <div className="bg-white dark:bg-[#111926] rounded-2xl border-2 border-emerald-500/50 p-4 shadow-md space-y-4">
+        <div className="flex items-start justify-between gap-3 border-b border-slate-200 dark:border-slate-800 pb-3.5">
+          <div className="min-w-0">
+            <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-emerald-500/20 border border-emerald-500/40 text-emerald-800 dark:text-emerald-300 text-[11px] font-black uppercase tracking-wider">
+              <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse" />
+              Em Rota • Carga Atual
+            </span>
+            <h2 className="text-xl font-black text-slate-950 dark:text-white mt-2">
+              {activeTrip.cargoDescription || 'Carga em Trânsito'}
+            </h2>
+            {activeTrip.customerName && (
+              <p className="text-xs font-extrabold text-slate-700 dark:text-slate-200 mt-0.5">
+                Cliente: {activeTrip.customerName}
               </p>
-              <div>
-                <label className={labelCls}>KM Final no Painel (Opcional)</label>
-                <input
-                  type="number"
-                  inputMode="numeric"
-                  className={fieldCls}
-                  value={finalKm}
-                  onChange={(e) => setFinalKm(e.target.value)}
-                  placeholder={`Maior que ${(activeTrip.initialKm || truck.currentOdometer).toLocaleString('pt-BR')} km`}
-                />
-              </div>
-              <div>
-                <label className={labelCls}>Observação da Entrega (Opcional)</label>
-                <input
-                  className={fieldCls}
-                  value={finishNotes}
-                  onChange={(e) => setFinishNotes(e.target.value)}
-                  placeholder="Observação final ou ocorrência"
-                />
-              </div>
-              <div className="flex gap-2">
-                <button
-                  type="button"
-                  onClick={() => setFinishing(false)}
-                  className="flex-1 h-11 rounded-xl bg-white border border-zinc-300 text-xs font-bold text-zinc-700"
-                >
-                  Voltar
-                </button>
-                <button
-                  type="submit"
-                  disabled={busy}
-                  className="flex-1 h-11 rounded-xl bg-black text-white text-xs font-bold flex items-center justify-center gap-1.5"
-                >
-                  {busy ? <Loader2 className="w-4 h-4 animate-spin" /> : <CheckCircle2 className="w-4 h-4" />}
-                  <span>Confirmar Entrega</span>
-                </button>
-              </div>
-            </form>
-          )}
-        </div>
-      )}
-
-      {/* Atalho para Cargas Agendadas pela Administração */}
-      {(plannedTrips.length > 0 || scheduledLoads.length > 0) && (
-        <div className="bg-white rounded-xl border border-zinc-200 p-4 space-y-3 shadow-sm">
-          <div className="flex items-center justify-between">
-            <h3 className="text-xs font-extrabold text-zinc-800 uppercase tracking-wider flex items-center gap-1.5">
-              <CalendarClock className="w-4 h-4 text-black" />
-              <span>Sua Agenda de Cargas ({plannedTrips.length + scheduledLoads.length})</span>
-            </h3>
-            <button
-              type="button"
-              onClick={onOpenAgenda}
-              className="text-xs font-extrabold text-black underline"
-            >
-              Ver agenda completa
-            </button>
-          </div>
-
-          <div className="space-y-2">
-            {scheduledLoads.slice(0, 3).map((s) => {
-              const dt = new Date(s.pickupDate).toLocaleString('pt-BR', {
-                timeZone: 'UTC',
-                day: '2-digit',
-                month: '2-digit',
-                hour: '2-digit',
-                minute: '2-digit',
-              });
-              return (
-                <div
-                  key={s.id}
-                  className="p-3 rounded-xl bg-zinc-50 border border-zinc-200 space-y-2"
-                >
-                  <div className="flex items-center justify-between gap-2">
-                    <div className="min-w-0">
-                      <span className="inline-flex items-center gap-1 text-[11px] font-extrabold bg-black text-white px-2 py-0.5 rounded mb-1">
-                        <Clock className="w-3 h-3 text-emerald-400" />
-                        {dt}
-                      </span>
-                      <p className="text-xs font-extrabold text-black truncate">
-                        {s.cargoDescription} • {s.customerName}
-                      </p>
-                      <p className="text-xs text-zinc-700 font-semibold truncate">
-                        {s.origin} → {s.destination}
-                      </p>
-                    </div>
-                    <button
-                      type="button"
-                      disabled={busy}
-                      onClick={() => startScheduledLoad(s)}
-                      className="shrink-0 inline-flex items-center gap-1 px-3 py-2 rounded-lg bg-black text-white text-xs font-bold"
-                    >
-                      <Play className="w-3.5 h-3.5" />
-                      <span>Iniciar</span>
-                    </button>
-                  </div>
-                  {s.notes && (
-                    <div className="text-xs bg-amber-50 border border-amber-200 text-amber-950 rounded-lg px-2.5 py-1.5 font-semibold">
-                      ⚠️ Obs. Admin: {s.notes}
-                    </div>
-                  )}
-                </div>
-              );
-            })}
-
-            {plannedTrips.slice(0, 2).map((t) => (
-              <div
-                key={t.id}
-                className="p-3 rounded-xl bg-zinc-50 border border-zinc-200 flex items-center justify-between gap-2"
-              >
-                <div className="min-w-0">
-                  <p className="text-xs font-extrabold text-black truncate">
-                    {t.cargoDescription || 'Carga Programada'} • {t.customerName}
-                  </p>
-                  <p className="text-xs text-zinc-600 truncate">
-                    {t.origin} → {t.destination}
-                  </p>
-                  {t.notes && (
-                    <p className="text-[11px] font-bold text-amber-800 mt-0.5">
-                      ⚠️ Obs: {t.notes}
-                    </p>
-                  )}
-                </div>
-                <button
-                  type="button"
-                  disabled={busy}
-                  onClick={() => startPlannedTrip(t)}
-                  className="shrink-0 inline-flex items-center gap-1 px-3 py-2 rounded-lg bg-black text-white text-xs font-bold"
-                >
-                  <Play className="w-3.5 h-3.5" />
-                  <span>Iniciar</span>
-                </button>
-              </div>
-            ))}
-          </div>
-        </div>
-      )}
-
-      {/* Botão para abrir formulário caso já exista uma carga ativa mas ele queira trocar */}
-      {activeTrip && !showNewForm && !editingTrip && (
-        <button
-          type="button"
-          onClick={() => setShowNewForm(true)}
-          className="w-full h-12 rounded-xl bg-white border border-zinc-300 text-xs font-bold text-zinc-800 flex items-center justify-center gap-2 hover:border-black transition"
-        >
-          <Plus className="w-4 h-4" />
-          <span>Informar Outra Carga / Nova Viagem</span>
-        </button>
-      )}
-
-      {/* Formulário para o Motorista dizer qual carga está realizando no momento */}
-      {showNewForm && !editingTrip && (
-        <form
-          onSubmit={submitNewCargo}
-          className="bg-white rounded-xl border border-zinc-200 p-4 space-y-3.5 shadow-sm"
-        >
-          <div className="border-b border-zinc-100 pb-2 flex items-center justify-between">
-            <div>
-              <h2 className="text-base font-extrabold text-black">
-                Qual carga você está realizando?
-              </h2>
-              <p className="text-xs text-zinc-500">
-                Informe o produto, trajeto e observações da viagem
-              </p>
-            </div>
-            {activeTrip && (
-              <button
-                type="button"
-                onClick={() => setShowNewForm(false)}
-                className="text-xs font-bold text-zinc-500 hover:text-black"
-              >
-                Fechar
-              </button>
             )}
           </div>
-
-          {/* Sugestões rápidas de tipo de carga */}
-          <div>
-            <label className={labelCls}>O que está carregando? *</label>
-            <div className="flex flex-wrap gap-1.5 mb-2">
-              {QUICK_CARGO_SUGGESTIONS.map((item) => {
-                const selected = cargoDescription === item;
-                return (
-                  <button
-                    key={item}
-                    type="button"
-                    onClick={() => setCargoDescription(item)}
-                    className={`px-2.5 py-1.5 rounded-lg text-xs font-bold border transition ${
-                      selected
-                        ? 'bg-black text-white border-black'
-                        : 'bg-zinc-50 text-zinc-800 border-zinc-200 hover:bg-zinc-100'
-                    }`}
-                  >
-                    {item}
-                  </button>
-                );
-              })}
-            </div>
-            <input
-              required
-              className={fieldCls}
-              value={cargoDescription}
-              onChange={(e) => setCargoDescription(e.target.value)}
-              placeholder="Digite o produto ou carga"
+          <div className="flex flex-col items-end gap-1.5 shrink-0">
+            <CommissionTag
+              value={activeTrip.commission}
+              isEstimate={activeTrip.commissionIsEstimate}
+              size="lg"
             />
+            {activeTrip.cargoWeightKg ? (
+              <span className="bg-slate-100 dark:bg-slate-800 text-slate-950 dark:text-white font-black text-xs px-2.5 py-1 rounded-lg border border-slate-300 dark:border-slate-700">
+                {(activeTrip.cargoWeightKg / 1000).toFixed(1).replace('.', ',')} t
+              </span>
+            ) : null}
           </div>
+        </div>
 
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-            <div>
-              <label className={labelCls}>Cidade de Saída (Origem) *</label>
-              <input
-                required
-                className={fieldCls}
-                value={origin}
-                onChange={(e) => setOrigin(e.target.value)}
-                placeholder="Onde carregou"
-              />
-            </div>
-            <div>
-              <label className={labelCls}>Cidade de Entrega (Destino) *</label>
-              <input
-                required
-                className={fieldCls}
-                value={destination}
-                onChange={(e) => setDestination(e.target.value)}
-                placeholder="Onde vai descarregar"
-              />
-            </div>
+        <div className="bg-slate-50 dark:bg-[#0b111a] rounded-xl p-3.5 border border-slate-200 dark:border-slate-800 space-y-2.5">
+          <div className="flex items-center gap-2 text-base font-black text-slate-950 dark:text-white">
+            <MapPin className="w-5 h-5 shrink-0 text-emerald-500" />
+            <span>{activeTrip.origin}</span>
+            <ArrowRight className="w-4 h-4 shrink-0 text-emerald-500" />
+            <span>{activeTrip.destination}</span>
           </div>
-
-          <div className="grid grid-cols-2 gap-3">
-            <div>
-              <label className={labelCls}>Peso em Toneladas (Opcional)</label>
-              <input
-                type="number"
-                inputMode="decimal"
-                step="0.1"
-                min="0"
-                className={fieldCls}
-                value={weightTons}
-                onChange={(e) => setWeightTons(e.target.value)}
-                placeholder="Toneladas"
-              />
-            </div>
-            <div>
-              <label className={labelCls}>KM de Saída no Painel</label>
-              <input
-                type="number"
-                inputMode="numeric"
-                className={fieldCls}
-                value={initialKm}
-                onChange={(e) => setInitialKm(e.target.value)}
-                placeholder={String(truck.currentOdometer || '')}
-              />
-            </div>
-          </div>
-
-          <div>
-            <label className={labelCls}>Cliente / Empresa (Opcional)</label>
-            <input
-              className={fieldCls}
-              value={customerName}
-              onChange={(e) => setCustomerName(e.target.value)}
-              placeholder="Nome do cliente ou cooperativa"
-            />
-          </div>
-
-          <div>
-            <label className={labelCls}>Observação do Motorista (Opcional)</label>
-            <textarea
-              rows={2}
-              className="w-full text-base font-semibold p-3 rounded-xl bg-white text-black border-2 border-zinc-300 placeholder:text-zinc-400 focus:border-black focus:outline-none transition-colors"
-              value={notes}
-              onChange={(e) => setNotes(e.target.value)}
-              placeholder="Algum detalhe sobre a carga, balança, estrada ou horário"
-            />
-          </div>
-
-          <button type="submit" disabled={busy} className={submitBtnCls}>
-            {busy ? (
-              <Loader2 className="w-5 h-5 animate-spin" />
-            ) : (
-              <Package className="w-5 h-5" />
-            )}
-            <span>{busy ? 'Salvando…' : 'CONFIRMAR CARGA ATUAL'}</span>
-          </button>
-        </form>
-      )}
-
-      {/* Todas as cargas realizadas: só o essencial (destino, km percorrido e comissão) */}
-      {allDoneTrips.length > 0 && !editingTrip && (
-        <div className="bg-white dark:bg-[#111926] rounded-2xl border border-zinc-200 dark:border-emerald-500/20 shadow-sm overflow-hidden">
-          <div className="flex items-center justify-between px-4 pt-4 pb-2">
-            <h3 className="text-xs font-extrabold text-zinc-700 dark:text-slate-300 uppercase tracking-wider">
-              Cargas realizadas ({allDoneTrips.length})
-            </h3>
-            <span className="text-[11px] font-bold text-emerald-700 dark:text-emerald-300">
-              Comissão total: {formatBRL(allDoneTrips.reduce((a, t) => a + (Number(t.commission) || 0), 0))}
+          <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-slate-700 dark:text-slate-200 font-bold pt-2 border-t border-slate-200 dark:border-slate-800">
+            <span>
+              KM Saída:{' '}
+              <strong className="text-slate-950 dark:text-white">
+                {(activeTrip.initialKm || truck.currentOdometer).toLocaleString('pt-BR')} km
+              </strong>
+            </span>
+            <span>
+              Despesas na rota:{' '}
+              <strong className="text-slate-950 dark:text-emerald-300">
+                {formatBRL(activeTripExpenseTotal)}
+              </strong>
             </span>
           </div>
-          <div className="divide-y divide-zinc-100 dark:divide-slate-800">
-            {allDoneTrips.map((t) => {
-              const km = Number(t.distanceKm) || (t.finalKm ? Math.max(0, t.finalKm - (t.initialKm ?? 0)) : 0);
-              return (
-                <div key={t.id} className="px-4 py-3 flex items-center gap-3">
-                  <div className="min-w-0 flex-1">
-                    <p className="text-sm font-extrabold text-black dark:text-white truncate">{t.destination}</p>
-                    <p className="text-[11px] font-semibold text-zinc-500 dark:text-slate-400">
-                      {t.startDate ? formatDate(t.startDate) : ''} • {km.toLocaleString('pt-BR')} km
-                    </p>
-                  </div>
-                  <strong className="text-sm font-extrabold text-emerald-700 dark:text-emerald-300 shrink-0">
-                    {formatBRL(Number(t.commission) || 0)}
-                  </strong>
-                  <button
-                    type="button"
-                    onClick={() => openEditTrip(t)}
-                    aria-label="Corrigir lançamento"
-                    className="shrink-0 p-2 rounded-lg border border-zinc-200 dark:border-slate-700 text-zinc-600 dark:text-slate-300"
-                  >
-                    <Pencil className="w-3.5 h-3.5" />
-                  </button>
-                </div>
-              );
-            })}
-          </div>
         </div>
-      )}
+
+        {activeTrip.notes && (
+          <div className="flex items-start gap-2.5 rounded-xl bg-amber-50 dark:bg-amber-950/50 border-2 border-amber-400/70 p-3 text-xs text-amber-950 dark:text-amber-100">
+            <MessageSquare className="w-4 h-4 text-amber-500 shrink-0 mt-0.5" />
+            <div>
+              <span className="font-black uppercase text-[10px] text-amber-800 dark:text-amber-300 block">
+                Observação da Administração
+              </span>
+              <span className="font-bold text-sm">{activeTrip.notes}</span>
+            </div>
+          </div>
+        )}
+
+        {!finishing ? (
+          <div className="grid grid-cols-2 gap-2.5 pt-1">
+            <button
+              type="button"
+              onClick={onOpenExpense}
+              className="h-12 rounded-xl bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-950 dark:text-white font-extrabold text-xs flex items-center justify-center gap-1.5 border border-slate-300 dark:border-slate-700 transition"
+            >
+              <Receipt className="w-4 h-4 text-emerald-500" />
+              <span>+ Despesa</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                setFinishing(true);
+                setFinalKm('');
+                setFinishNotes(activeTrip.notes || '');
+              }}
+              className="h-12 rounded-xl bg-gradient-to-r from-emerald-500 to-teal-400 text-slate-950 font-black text-xs flex items-center justify-center gap-1.5 shadow-md shadow-emerald-500/20"
+            >
+              <Flag className="w-4 h-4" />
+              <span>Finalizar Entrega</span>
+            </button>
+          </div>
+        ) : (
+          <form
+            onSubmit={handleFinishCargo}
+            className="bg-slate-50 dark:bg-[#0b111a] rounded-xl p-3.5 space-y-3 border border-slate-300 dark:border-emerald-500/30"
+          >
+            <p className="text-xs font-black text-slate-950 dark:text-white uppercase">
+              Confirmar Entrega / Conclusão da Carga
+            </p>
+            <div>
+              <label className={labelCls}>KM Final no Painel (Opcional)</label>
+              <input
+                type="number"
+                inputMode="numeric"
+                className={fieldCls}
+                value={finalKm}
+                onChange={(e) => setFinalKm(e.target.value)}
+                placeholder={`Maior que ${(activeTrip.initialKm || truck.currentOdometer).toLocaleString('pt-BR')} km`}
+              />
+            </div>
+            <div>
+              <label className={labelCls}>Observação da Entrega (Opcional)</label>
+              <input
+                className={fieldCls}
+                value={finishNotes}
+                onChange={(e) => setFinishNotes(e.target.value)}
+                placeholder="Observação final ou ocorrência"
+              />
+            </div>
+            <div className="flex gap-2">
+              <button
+                type="button"
+                onClick={() => setFinishing(false)}
+                className="flex-1 h-12 rounded-xl bg-slate-200 dark:bg-slate-800 text-xs font-extrabold text-slate-900 dark:text-white"
+              >
+                Voltar
+              </button>
+              <button
+                type="submit"
+                disabled={busy}
+                className="flex-1 h-12 rounded-xl bg-gradient-to-r from-emerald-500 to-teal-400 text-slate-950 text-xs font-black flex items-center justify-center gap-1.5"
+              >
+                {busy ? <Loader2 className="w-4 h-4 animate-spin" /> : <CheckCircle2 className="w-4 h-4" />}
+                <span>Confirmar Entrega</span>
+              </button>
+            </div>
+          </form>
+        )}
+      </div>
     </div>
   );
 }
-/* ---------------- ABA 2: PAINEL DE AGENDA DO MOTORISTA (Horários, Destinos e Observações do Admin) ---------------- */
+
+/* ---------------- ABA AGENDA: CARGAS PROGRAMADAS PARA O MOTORISTA ---------------- */
 
 function AgendaTabView({
   ctx,
@@ -1940,29 +1358,29 @@ function AgendaTabView({
 
   return (
     <div className="space-y-3.5">
-      <div className="bg-black text-white rounded-xl p-4 space-y-1 shadow-sm">
+      <div className="bg-[#111926] border border-emerald-500/30 text-white rounded-2xl p-4 space-y-1 shadow-sm">
         <div className="flex items-center justify-between">
           <span className="inline-flex items-center gap-1.5 text-[11px] font-extrabold uppercase tracking-wider text-emerald-400">
             <CalendarClock className="w-4 h-4" />
             Painel de Agenda do Motorista
           </span>
-          <span className="text-xs font-bold bg-zinc-800 px-2.5 py-0.5 rounded-full text-zinc-200">
+          <span className="text-xs font-extrabold bg-emerald-500/20 border border-emerald-500/40 px-2.5 py-0.5 rounded-full text-emerald-300">
             {schedules.length + plannedTrips.length} programada(s)
           </span>
         </div>
-        <h2 className="text-base font-extrabold">Suas Próximas Cargas e Horários</h2>
-        <p className="text-xs text-zinc-400">
+        <h2 className="text-base font-black text-white">Suas Próximas Cargas e Horários</h2>
+        <p className="text-xs text-slate-200 font-medium">
           Confira horários de coleta, destinos prontos e recomendações da administração.
         </p>
       </div>
 
       {schedules.length === 0 && plannedTrips.length === 0 && (
-        <div className="bg-white rounded-xl border border-zinc-200 p-6 text-center space-y-2">
-          <CalendarClock className="w-8 h-8 text-zinc-400 mx-auto" />
-          <p className="text-sm font-extrabold text-zinc-800">
+        <div className="bg-white dark:bg-[#111926] rounded-2xl border border-slate-200 dark:border-emerald-500/20 p-6 text-center space-y-2">
+          <CalendarClock className="w-8 h-8 text-emerald-500 mx-auto" />
+          <p className="text-sm font-black text-slate-950 dark:text-white">
             Nenhuma carga agendada para você no momento.
           </p>
-          <p className="text-xs text-zinc-500">
+          <p className="text-xs font-semibold text-slate-700 dark:text-slate-200">
             Assim que a administração programar uma nova coleta, você receberá um aviso aqui no topo da tela.
           </p>
         </div>
@@ -1973,28 +1391,28 @@ function AgendaTabView({
         return (
           <div
             key={s.id}
-            className="bg-white rounded-xl border-2 border-zinc-200 p-4 space-y-3 shadow-sm"
+            className="bg-white dark:bg-[#111926] rounded-2xl border border-slate-200 dark:border-emerald-500/25 p-4 space-y-3 shadow-sm"
           >
-            <div className="flex items-start justify-between gap-2 border-b border-zinc-100 pb-2.5">
+            <div className="flex items-start justify-between gap-2 border-b border-slate-200 dark:border-slate-800 pb-2.5">
               <div>
                 <div className="flex flex-wrap items-center gap-1.5">
-                  <span className="inline-flex items-center gap-1 bg-black text-white text-xs font-extrabold px-2.5 py-1 rounded-lg">
+                  <span className="inline-flex items-center gap-1 bg-slate-900 dark:bg-[#0b111a] border border-slate-700 text-white text-xs font-extrabold px-2.5 py-1 rounded-lg">
                     <Clock className="w-3.5 h-3.5 text-emerald-400" />
                     {fmtFullDateTime(s.pickupDate)}
                   </span>
                   <span
                     className={`text-[10px] font-extrabold uppercase px-2 py-0.5 rounded-md ${
                       isInTransit
-                        ? 'bg-emerald-100 text-emerald-900'
-                        : 'bg-amber-100 text-amber-900'
+                        ? 'bg-emerald-100 text-emerald-900 dark:bg-emerald-500/20 dark:text-emerald-300'
+                        : 'bg-amber-100 text-amber-900 dark:bg-amber-500/20 dark:text-amber-300'
                     }`}
                   >
                     {isInTransit ? 'Em Trânsito' : 'Agendada'}
                   </span>
                 </div>
-                <p className="text-xs font-bold text-zinc-500 mt-1.5">
-                  Cliente: <strong className="text-black">{s.customerName}</strong> • Caminhão:{' '}
-                  <strong className="text-black">{getTruckLabel(s.truckId)}</strong>
+                <p className="text-xs font-bold text-slate-700 dark:text-slate-200 mt-1.5">
+                  Cliente: <strong className="text-slate-950 dark:text-white">{s.customerName}</strong> • Caminhão:{' '}
+                  <strong className="text-slate-950 dark:text-white">{getTruckLabel(s.truckId)}</strong>
                 </p>
               </div>
               <div className="flex flex-col items-end gap-1 shrink-0">
@@ -2004,40 +1422,38 @@ function AgendaTabView({
                   size="lg"
                 />
                 {s.cargoWeightKg > 0 && (
-                  <span className="text-xs font-extrabold bg-zinc-100 border border-zinc-200 px-2.5 py-1 rounded-lg text-black">
+                  <span className="text-xs font-black bg-slate-100 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 px-2.5 py-1 rounded-lg text-slate-950 dark:text-white">
                     {(s.cargoWeightKg / 1000).toFixed(1).replace('.', ',')} t
                   </span>
                 )}
               </div>
             </div>
 
-            {/* Rota e Carga Prontas */}
-            <div className="bg-zinc-50 rounded-xl p-3 border border-zinc-200 space-y-1.5">
-              <div className="flex items-center gap-1.5 text-sm font-extrabold text-black">
-                <MapPin className="w-4 h-4 text-zinc-700 shrink-0" />
+            <div className="bg-slate-50 dark:bg-[#0b111a] rounded-xl p-3 border border-slate-200 dark:border-slate-800 space-y-1.5">
+              <div className="flex items-center gap-1.5 text-sm font-black text-slate-950 dark:text-white">
+                <MapPin className="w-4 h-4 text-emerald-500 shrink-0" />
                 <span>{s.origin}</span>
-                <ArrowRight className="w-4 h-4 text-zinc-400 shrink-0" />
+                <ArrowRight className="w-4 h-4 text-emerald-500 shrink-0" />
                 <span>{s.destination}</span>
               </div>
-              <div className="flex flex-wrap items-center justify-between text-xs text-zinc-600 pt-1 border-t border-zinc-200/70">
+              <div className="flex flex-wrap items-center justify-between text-xs text-slate-700 dark:text-slate-200 font-semibold pt-1 border-t border-slate-200 dark:border-slate-800">
                 <span>
-                  Carga: <strong className="text-black">{s.cargoDescription}</strong>
+                  Carga: <strong className="text-slate-950 dark:text-white">{s.cargoDescription}</strong>
                 </span>
                 {s.distanceKm > 0 && (
                   <span>
-                    Distância: <strong className="text-black">{s.distanceKm} km</strong>
+                    Distância: <strong className="text-slate-950 dark:text-white">{s.distanceKm} km</strong>
                   </span>
                 )}
               </div>
             </div>
 
-            {/* Observação / Instrução do Admin (ex: Precisa Abastecer) */}
             {s.notes && (
-              <div className="rounded-xl bg-amber-50 border-2 border-amber-300 p-3 flex items-start gap-2.5 text-xs text-amber-950">
-                <AlertTriangle className="w-4 h-4 text-amber-600 shrink-0 mt-0.5" />
+              <div className="rounded-xl bg-amber-50 dark:bg-amber-950/50 border-2 border-amber-400/70 p-3 flex items-start gap-2.5 text-xs text-amber-950 dark:text-amber-100">
+                <AlertTriangle className="w-4 h-4 text-amber-500 shrink-0 mt-0.5" />
                 <div>
-                  <span className="text-[10px] font-extrabold uppercase tracking-wider text-amber-800 block">
-                    Orientação da Administração para Esta Viagem
+                  <span className="text-[10px] font-black uppercase tracking-wider text-amber-800 dark:text-amber-300 block">
+                    Orientação da Administração
                   </span>
                   <span className="font-bold text-sm">{s.notes}</span>
                 </div>
@@ -2066,30 +1482,32 @@ function AgendaTabView({
       {plannedTrips.map((t) => (
         <div
           key={t.id}
-          className="bg-white rounded-xl border-2 border-zinc-200 p-4 space-y-3 shadow-sm"
+          className="bg-white dark:bg-[#111926] rounded-2xl border border-slate-200 dark:border-emerald-500/25 p-4 space-y-3 shadow-sm"
         >
           <div className="flex items-center justify-between gap-2">
             <div>
-              <span className="text-xs font-extrabold bg-zinc-900 text-white px-2.5 py-1 rounded-lg">
+              <span className="text-xs font-extrabold bg-slate-900 dark:bg-[#0b111a] border border-slate-700 text-white px-2.5 py-1 rounded-lg">
                 Viagem Planejada • {t.startDate ? formatDate(t.startDate) : 'Hoje'}
               </span>
-              <span className="text-xs font-bold text-zinc-600 block mt-1">{t.customerName}</span>
+              <span className="text-xs font-bold text-slate-700 dark:text-slate-200 block mt-1">
+                {t.customerName}
+              </span>
             </div>
             <CommissionTag value={t.commission} isEstimate={t.commissionIsEstimate} size="lg" />
           </div>
 
-          <div className="bg-zinc-50 rounded-xl p-3 border border-zinc-200 space-y-1">
-            <p className="text-sm font-extrabold text-black">
+          <div className="bg-slate-50 dark:bg-[#0b111a] rounded-xl p-3 border border-slate-200 dark:border-slate-800 space-y-1">
+            <p className="text-sm font-black text-slate-950 dark:text-white">
               {t.origin} → {t.destination}
             </p>
-            <p className="text-xs text-zinc-600">
-              Carga: <strong className="text-black">{t.cargoDescription || 'Carga Geral'}</strong>
+            <p className="text-xs font-semibold text-slate-700 dark:text-slate-200">
+              Carga: <strong className="text-slate-950 dark:text-white">{t.cargoDescription || 'Carga Geral'}</strong>
             </p>
           </div>
 
           {t.notes && (
-            <div className="rounded-xl bg-amber-50 border-2 border-amber-300 p-3 text-xs text-amber-950">
-              <span className="text-[10px] font-extrabold uppercase tracking-wider text-amber-800 block">
+            <div className="rounded-xl bg-amber-50 dark:bg-amber-950/50 border-2 border-amber-400/70 p-3 text-xs text-amber-950 dark:text-amber-100">
+              <span className="text-[10px] font-black uppercase tracking-wider text-amber-800 dark:text-amber-300 block">
                 Orientação da Administração
               </span>
               <span className="font-bold">{t.notes}</span>
@@ -2227,13 +1645,13 @@ function ExpenseTabView({
           <span className="text-[11px] font-semibold opacity-80">Acumulado no dia</span>
         </div>
         <div className="rounded-2xl p-4 shadow-sm bg-white dark:bg-[#111926] border border-zinc-200 dark:border-emerald-500/20">
-          <span className="text-[10px] font-extrabold uppercase tracking-wider text-zinc-500 dark:text-slate-400 block">
+          <span className="text-[10px] font-extrabold uppercase tracking-wider text-slate-700 dark:text-slate-200 block">
             {activeTrip ? 'Gasto na carga atual' : 'Acumulado no mês'}
           </span>
           <span className="text-xl font-black text-black dark:text-white mt-0.5 block">
             {formatBRL(activeTrip ? summary.activeTripTotal : summary.monthTotal)}
           </span>
-          <span className="text-[11px] font-semibold text-zinc-500 dark:text-slate-400 truncate block">
+          <span className="text-[11px] font-semibold text-slate-700 dark:text-slate-200 truncate block">
             {activeTrip ? `${activeTrip.origin} → ${activeTrip.destination}` : 'Total registrado no mês'}
           </span>
         </div>
@@ -2250,7 +1668,7 @@ function ExpenseTabView({
           </span>
           <div>
             <h2 className="text-base font-extrabold text-black dark:text-white leading-tight">Lançar despesa</h2>
-            <p className="text-xs text-zinc-500 dark:text-slate-400">Vai direto para o acerto da viagem</p>
+            <p className="text-xs text-slate-700 dark:text-slate-200">Vai direto para o acerto da viagem</p>
           </div>
         </div>
 
@@ -2270,7 +1688,7 @@ function ExpenseTabView({
                   className={`flex flex-col items-center justify-center gap-1.5 py-3 px-1 rounded-2xl border-2 text-[11px] font-extrabold transition active:scale-95 ${
                     selected
                       ? 'bg-emerald-500 text-slate-950 border-emerald-500 shadow-md shadow-emerald-500/30'
-                      : 'bg-zinc-50 dark:bg-slate-900/60 text-zinc-700 dark:text-slate-300 border-zinc-200 dark:border-slate-700'
+                      : 'bg-zinc-50 dark:bg-slate-900/60 text-slate-900 dark:text-white border-zinc-200 dark:border-slate-700'
                   }`}
                 >
                   <Icon className="w-5 h-5 shrink-0" />
@@ -2306,7 +1724,7 @@ function ExpenseTabView({
                 key={v}
                 type="button"
                 onClick={() => setAmount(String((Number(amount) || 0) + v))}
-                className="flex-1 h-9 rounded-xl border border-zinc-200 dark:border-slate-700 bg-zinc-50 dark:bg-slate-900/60 text-xs font-extrabold text-zinc-700 dark:text-slate-300 active:scale-95 transition"
+                className="flex-1 h-9 rounded-xl border border-zinc-200 dark:border-slate-700 bg-zinc-50 dark:bg-slate-900/60 text-xs font-extrabold text-slate-900 dark:text-white active:scale-95 transition"
               >
                 +{v}
               </button>
@@ -2334,7 +1752,7 @@ function ExpenseTabView({
                   className={`h-12 px-4 rounded-xl border-2 text-sm font-extrabold transition ${
                     active
                       ? 'bg-emerald-500 text-slate-950 border-emerald-500'
-                      : 'bg-white dark:bg-slate-900/60 text-zinc-700 dark:text-slate-300 border-zinc-200 dark:border-slate-700'
+                      : 'bg-white dark:bg-slate-900/60 text-slate-900 dark:text-white border-zinc-200 dark:border-slate-700'
                   }`}
                 >
                   {label}
@@ -2421,19 +1839,19 @@ function ExpenseTabView({
 
       {/* Histórico de despesas diárias do motorista */}
       {ctx.expenses.length > 0 && (
-        <section className="bg-white rounded-xl border border-zinc-200 p-4 space-y-2.5 shadow-sm">
+        <section className="bg-white dark:bg-[#111926] rounded-2xl border border-slate-200 dark:border-emerald-500/25 p-4 space-y-2.5 shadow-sm">
           <div className="flex items-center justify-between">
-            <h3 className="text-xs font-extrabold text-zinc-700 uppercase tracking-wider">
+            <h3 className="text-xs font-black text-slate-900 dark:text-white uppercase tracking-wider">
               Suas Últimas Despesas Lançadas
             </h3>
-            <span className="text-[11px] font-bold text-zinc-500">
+            <span className="text-[11px] font-bold text-slate-700 dark:text-slate-200">
               {ctx.expenses.length} registro(s)
             </span>
           </div>
-          <p className="text-[11px] font-semibold text-zinc-500 bg-zinc-50 border border-zinc-200 rounded-lg px-2.5 py-1.5">
+          <p className="text-[11px] font-semibold text-slate-700 dark:text-slate-200 bg-slate-50 dark:bg-[#0b111a] border border-slate-200 dark:border-slate-800 rounded-lg px-2.5 py-1.5">
             Somente a administração pode editar ou excluir gastos após o lançamento.
           </p>
-          <div className="divide-y divide-zinc-100">
+          <div className="divide-y divide-slate-100 dark:divide-slate-800">
             {ctx.expenses.slice(0, 12).map((e) => {
               const linkedTrip = ctx.trips.find((t) => t.id === e.tripId);
               return (
@@ -2442,14 +1860,16 @@ function ExpenseTabView({
                   className="py-2.5 flex items-center justify-between gap-2 text-xs"
                 >
                   <div className="min-w-0">
-                    <span className="font-bold text-black block">{catLabel(e.category)}</span>
-                    <span className="block text-[11px] text-zinc-500 truncate">
+                    <span className="font-extrabold text-slate-950 dark:text-white block">
+                      {catLabel(e.category)}
+                    </span>
+                    <span className="block text-[11px] font-semibold text-slate-600 dark:text-slate-300 truncate">
                       {formatDate(e.date)}
                       {e.description ? ` • ${e.description}` : ''}
                       {linkedTrip ? ` • ${linkedTrip.origin} → ${linkedTrip.destination}` : ''}
                     </span>
                   </div>
-                  <strong className="text-sm font-extrabold text-black shrink-0">
+                  <strong className="text-sm font-black text-slate-950 dark:text-emerald-300 shrink-0">
                     {formatBRL(e.amount)}
                   </strong>
                 </div>
@@ -2462,13 +1882,7 @@ function ExpenseTabView({
   );
 }
 
-/* ---------------- ABA 3: ABASTECIMENTO ---------------- */
-
-function nowLocalInput(): string {
-  const d = new Date();
-  const off = d.getTimezoneOffset() * 60000;
-  return new Date(d.getTime() - off).toISOString().slice(0, 16);
-}
+/* ---------------- ABA 3: ABASTECIMENTO (SOMENTE HODÔMETRO, VALOR TOTAL E FOTO) ---------------- */
 
 function FuelForm({
   truck,
@@ -2484,8 +1898,8 @@ function FuelForm({
   const MAX_JUMP_KM = 2500;
   const [recordId, setRecordId] = useState(() => crypto.randomUUID());
   const [odometer, setOdometer] = useState('');
-  const [liters, setLiters] = useState('');
   const [totalAmount, setTotalAmount] = useState('');
+  const [ocrLiters, setOcrLiters] = useState(0);
   const [file, setFile] = useState<File | null>(null);
   const [preview, setPreview] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -2494,20 +1908,22 @@ function FuelForm({
 
   const lastKm = truck.currentOdometer;
   const numOdo = Number(odometer) || 0;
-  const numLiters = Number(liters.replace(',', '.')) || 0;
   const numTotal = Number(totalAmount.replace(',', '.')) || 0;
-  const unitPrice = numLiters > 0 && numTotal > 0 ? numTotal / numLiters : 0;
   const lowerThanLast = lastKm > 0 && numOdo > 0 && numOdo < lastKm;
   const hasPhoto = !!file;
 
-  /** Foto do cupom + leitura automática (OCR existente) para pré-preencher litros/valor. */
+  /** Foto do cupom + leitura automática opcional para ajudar a preencher Valor Total / KM. */
   const pick = async (f: File | null) => {
     setFile(f);
     setPreview((old) => {
       if (old) URL.revokeObjectURL(old);
       return f ? URL.createObjectURL(f) : null;
     });
-    if (!f || !navigator.onLine) return;
+    if (!f) {
+      setOcrLiters(0);
+      return;
+    }
+    if (!navigator.onLine) return;
     setReading(true);
     try {
       const fd = new FormData();
@@ -2515,11 +1931,15 @@ function FuelForm({
       const res = await fetch('/api/ocr-fuel', { method: 'POST', body: fd });
       if (!res.ok) return;
       const d = await res.json();
-      if (d.liters && Number(d.liters) > 0 && !liters) setLiters(String(Number(d.liters)));
-      if (d.totalAmount && Number(d.totalAmount) > 0 && !totalAmount) setTotalAmount(String(Number(d.totalAmount)));
-      if (d.odometer && Number(d.odometer) > 0 && !odometer) setOdometer(String(Number(d.odometer)));
+      if (d.liters && Number(d.liters) > 0) setOcrLiters(Number(d.liters));
+      if (d.totalAmount && Number(d.totalAmount) > 0 && !totalAmount) {
+        setTotalAmount(String(Number(d.totalAmount)));
+      }
+      if (d.odometer && Number(d.odometer) > 0 && !odometer) {
+        setOdometer(String(Number(d.odometer)));
+      }
     } catch {
-      /* OCR é opcional: o motorista pode digitar */
+      /* OCR é opcional */
     } finally {
       setReading(false);
     }
@@ -2528,8 +1948,8 @@ function FuelForm({
   const reset = () => {
     setRecordId(crypto.randomUUID());
     setOdometer('');
-    setLiters('');
     setTotalAmount('');
+    setOcrLiters(0);
     setAskJump(null);
     void pick(null);
   };
@@ -2564,12 +1984,11 @@ function FuelForm({
         date: new Date().toISOString(),
         odometer: numOdo,
         draft,
-        ...(draft && !(numLiters > 0 && numTotal > 0)
+        ...(draft && numTotal <= 0
           ? {}
           : {
-              liters: numLiters,
               totalAmount: Number(numTotal.toFixed(2)),
-              pricePerLiter: Number((numTotal / numLiters).toFixed(3)),
+              ...(ocrLiters > 0 ? { liters: ocrLiters } : {}),
             }),
         receiptPhotoUrl,
         ...(offlinePhotoDataUrl ? { _offlinePhotoDataUrl: offlinePhotoDataUrl } : {}),
@@ -2577,11 +1996,11 @@ function FuelForm({
 
       reset();
       if (draft) {
-        onDone('Rascunho enviado. O administrador vai conferir os dados.');
+        onDone('Rascunho enviado! A administração vai validar os dados.');
       } else if (res.queued) {
-        onDone('Abastecimento salvo no aparelho.', numOdo);
+        onDone('Abastecimento salvo no celular.', numOdo);
       } else {
-        onDone('Abastecimento registrado com sucesso.', numOdo);
+        onDone('Abastecimento registrado com sucesso!', numOdo);
       }
     } catch (err) {
       onError(err instanceof Error ? err.message : 'Erro ao registrar abastecimento.');
@@ -2590,16 +2009,15 @@ function FuelForm({
     }
   };
 
-  /** Valida (hodômetro) antes de enviar. */
   const attempt = (draft: boolean, jumpConfirmed = false) => {
     if (busy) return;
-    if (!numOdo) return onError('Digite o KM do painel do caminhão.');
+    if (!numOdo) return onError('Digite o Hodômetro Atual do painel.');
     if (lowerThanLast)
       return onError(`O KM não pode ser menor que o último registrado (${lastKm.toLocaleString('pt-BR')} km).`);
     if (draft) {
       if (!hasPhoto) return onError('Tire a foto do cupom para salvar como rascunho.');
-    } else if (numLiters <= 0 || numTotal <= 0) {
-      return onError('Informe os litros e o valor total.');
+    } else if (numTotal <= 0) {
+      return onError('Informe o Valor Total (R$) do abastecimento.');
     }
     const jump = lastKm > 0 ? numOdo - lastKm : 0;
     if (jump > MAX_JUMP_KM && !jumpConfirmed) {
@@ -2617,25 +2035,28 @@ function FuelForm({
           e.preventDefault();
           attempt(false);
         }}
-        className="bg-white dark:bg-[#111926] rounded-2xl border border-zinc-200 dark:border-emerald-500/20 p-4 space-y-4 shadow-sm"
+        className="bg-white dark:bg-[#111926] rounded-2xl border border-slate-200 dark:border-emerald-500/25 p-4 space-y-4 shadow-sm"
       >
-        {/* Conjunto atual: cavalo + carreta */}
-        <div className="flex items-center gap-2 rounded-xl bg-zinc-50 dark:bg-slate-900/60 border border-zinc-200 dark:border-slate-700 px-3 py-2.5">
-          <TruckIcon className="w-5 h-5 text-emerald-600 dark:text-emerald-400 shrink-0" />
-          <div className="min-w-0 text-sm font-extrabold text-black dark:text-white truncate">
-            {truck.plate}
-            <span className="mx-1.5 text-zinc-400">+</span>
-            {truck.currentTrailer ? (
-              <span>{truck.currentTrailer.plate}</span>
-            ) : (
-              <span className="font-semibold text-zinc-500">sem carreta</span>
-            )}
+        <div className="flex items-center justify-between border-b border-slate-200 dark:border-slate-800 pb-3">
+          <div className="flex items-center gap-2.5">
+            <span className="w-10 h-10 rounded-xl bg-emerald-500/20 text-emerald-600 dark:text-emerald-300 flex items-center justify-center shrink-0">
+              <Fuel className="w-5 h-5" />
+            </span>
+            <div>
+              <h2 className="text-base font-black text-slate-950 dark:text-white leading-tight">
+                Lançar Diesel
+              </h2>
+              <p className="text-xs font-bold text-slate-700 dark:text-slate-200">
+                {truck.plate}
+                {truck.currentTrailer ? ` + ${truck.currentTrailer.plate}` : ''}
+              </p>
+            </div>
           </div>
         </div>
 
-        {/* 1. Hodômetro */}
+        {/* 1. HODÔMETRO ATUAL */}
         <div>
-          <label className={labelCls}>Hodômetro atual (km)</label>
+          <label className={labelCls}>1. Hodômetro Atual (KM) *</label>
           <input
             required
             type="number"
@@ -2646,83 +2067,74 @@ function FuelForm({
               setOdometer(e.target.value);
               setAskJump(null);
             }}
-            placeholder="000000"
+            placeholder="Digite o KM do painel"
           />
-          <p className="mt-1.5 text-xs font-semibold text-zinc-500 dark:text-slate-400">
+          <p className="mt-1.5 text-xs font-bold text-slate-700 dark:text-slate-200">
             Último KM registrado:{' '}
-            <strong className="text-black dark:text-white">{lastKm.toLocaleString('pt-BR')}</strong>
+            <strong className="text-slate-950 dark:text-emerald-300">
+              {lastKm.toLocaleString('pt-BR')} km
+            </strong>
           </p>
           {lowerThanLast && (
-            <p className="mt-1 text-xs font-bold text-rose-600 dark:text-rose-400">
+            <p className="mt-1 text-xs font-extrabold text-rose-600 dark:text-rose-400">
               KM menor que o último registrado. Confira o painel do caminhão.
             </p>
           )}
         </div>
 
-        {/* 2 e 3. Litros e valor */}
-        <div className="grid grid-cols-2 gap-3">
-          <div>
-            <label className={labelCls}>Litros</label>
+        {/* 2. VALOR TOTAL (R$) */}
+        <div>
+          <label className={labelCls}>2. Valor Total do Diesel (R$) *</label>
+          <div className="relative">
+            <span className="absolute left-4 top-1/2 -translate-y-1/2 text-lg font-black text-emerald-600 dark:text-emerald-400">
+              R$
+            </span>
             <input
               type="number"
               inputMode="decimal"
               step="0.01"
               min="0"
-              className={fieldCls}
-              value={liters}
-              onChange={(e) => setLiters(e.target.value)}
-              placeholder="0,00"
-            />
-          </div>
-          <div>
-            <label className={labelCls}>Valor total (R$)</label>
-            <input
-              type="number"
-              inputMode="decimal"
-              step="0.01"
-              min="0"
-              className={fieldCls}
+              className={`${fieldCls} !h-16 !text-2xl !font-black !pl-14`}
               value={totalAmount}
               onChange={(e) => setTotalAmount(e.target.value)}
               placeholder="0,00"
             />
           </div>
         </div>
-        {unitPrice > 0 && (
-          <p className="-mt-1 text-[11px] font-semibold text-zinc-500 dark:text-slate-400">
-            Preço/litro calculado: R$ {unitPrice.toFixed(3).replace('.', ',')}
-          </p>
-        )}
 
-        {/* 4. Foto do cupom */}
+        {/* 3. TIRAR A FOTO */}
         <div>
-          <label className={labelCls}>Foto do cupom / nota</label>
+          <label className={labelCls}>3. Foto do Cupom / Nota</label>
           {preview ? (
-            <div className="flex items-center gap-3 rounded-xl bg-zinc-50 dark:bg-slate-900/60 p-2.5 border border-zinc-200 dark:border-slate-700">
+            <div className="flex items-center gap-3 rounded-2xl bg-slate-50 dark:bg-[#0b111a] p-3 border border-slate-200 dark:border-slate-700">
               {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img src={preview} alt="Cupom" className="w-16 h-16 object-cover rounded-lg border border-zinc-300" />
-              <span className="flex-1 text-xs font-bold text-zinc-800 dark:text-slate-200">
+              <img
+                src={preview}
+                alt="Cupom"
+                className="w-16 h-16 object-cover rounded-xl border border-slate-300 dark:border-slate-700"
+              />
+              <span className="flex-1 text-xs font-extrabold text-slate-900 dark:text-white">
                 {reading ? (
-                  <span className="inline-flex items-center gap-1.5">
-                    <Loader2 className="w-3.5 h-3.5 animate-spin" /> Lendo cupom...
+                  <span className="inline-flex items-center gap-1.5 text-emerald-600 dark:text-emerald-300">
+                    <Loader2 className="w-4 h-4 animate-spin" /> Lendo nota...
                   </span>
                 ) : (
-                  'Foto anexada'
+                  'Foto do cupom anexada'
                 )}
               </span>
               <button
                 type="button"
                 onClick={() => void pick(null)}
                 aria-label="Remover foto"
-                className="p-2 text-zinc-500 hover:text-black dark:hover:text-white"
+                className="p-2 text-slate-600 dark:text-slate-300 hover:text-rose-500"
               >
                 <X className="w-5 h-5" />
               </button>
             </div>
           ) : (
-            <label className="flex h-20 cursor-pointer items-center justify-center gap-2.5 rounded-2xl border-2 border-dashed border-emerald-500/60 bg-emerald-50 dark:bg-emerald-500/10 text-sm font-extrabold text-emerald-700 dark:text-emerald-300 active:scale-[0.99] transition">
+            <label className="flex h-20 cursor-pointer items-center justify-center gap-3 rounded-2xl border-2 border-dashed border-emerald-500 bg-emerald-50 dark:bg-emerald-500/15 text-base font-black text-emerald-800 dark:text-emerald-300 active:scale-[0.99] transition">
               <Camera className="w-6 h-6" />
-              <span>Tirar foto do cupom</span>
+              <span>Tirar Foto do Cupom</span>
               <input
                 type="file"
                 accept="image/*"
@@ -2736,25 +2148,25 @@ function FuelForm({
 
         {/* Alerta de salto absurdo de hodômetro */}
         {askJump && (
-          <div className="rounded-xl border-2 border-amber-400 bg-amber-50 dark:bg-amber-500/10 p-3 space-y-2.5">
-            <p className="text-sm font-bold text-amber-900 dark:text-amber-200 flex items-start gap-2">
-              <AlertTriangle className="w-5 h-5 shrink-0" />
+          <div className="rounded-xl border-2 border-amber-400 bg-amber-50 dark:bg-amber-950/60 p-3.5 space-y-2.5">
+            <p className="text-sm font-extrabold text-amber-950 dark:text-amber-100 flex items-start gap-2">
+              <AlertTriangle className="w-5 h-5 shrink-0 text-amber-500" />
               <span>
-                Você rodou {askJump.km.toLocaleString('pt-BR')} km desde o último abastecimento. Confirma esse número?
+                Você rodou {askJump.km.toLocaleString('pt-BR')} km desde o último registro. Confirma esse número?
               </span>
             </p>
             <div className="grid grid-cols-2 gap-2">
               <button
                 type="button"
                 onClick={() => setAskJump(null)}
-                className="h-11 rounded-xl border-2 border-zinc-300 bg-white text-sm font-bold text-black"
+                className="h-11 rounded-xl border-2 border-slate-300 bg-white text-sm font-black text-slate-950"
               >
                 Corrigir
               </button>
               <button
                 type="button"
                 onClick={() => attempt(askJump.draft, true)}
-                className="h-11 rounded-xl bg-amber-500 text-sm font-extrabold text-black"
+                className="h-11 rounded-xl bg-amber-400 text-sm font-black text-slate-950"
               >
                 Sim, confirmo
               </button>
@@ -2764,36 +2176,36 @@ function FuelForm({
 
         <button type="submit" disabled={busy || reading || lowerThanLast} className={submitBtnCls}>
           {busy ? <Loader2 className="w-5 h-5 animate-spin" /> : <Fuel className="w-5 h-5" />}
-          <span>{busy ? 'Enviando…' : 'ENVIAR ABASTECIMENTO'}</span>
+          <span>{busy ? 'Enviando…' : 'CONFIRMAR DIESEL'}</span>
         </button>
 
-        {/* Modo rascunho: sem tempo ou sem sinal */}
         <button
           type="button"
           disabled={busy || reading || lowerThanLast || !hasPhoto || !numOdo}
           onClick={() => attempt(true)}
-          className="w-full h-11 rounded-xl border-2 border-dashed border-zinc-300 dark:border-slate-600 text-xs font-extrabold text-zinc-700 dark:text-slate-300 disabled:opacity-40"
+          className="w-full h-11 rounded-xl border-2 border-dashed border-slate-300 dark:border-slate-600 text-xs font-extrabold text-slate-800 dark:text-slate-200 disabled:opacity-40"
         >
-          Sem tempo? Salvar só foto + KM (o admin completa)
+          Sem tempo? Enviar só Foto + KM
         </button>
       </form>
 
       {recentLogs.length > 0 && (
-        <section className="bg-white dark:bg-[#111926] rounded-xl border border-zinc-200 dark:border-emerald-500/20 p-4 space-y-2 shadow-sm">
-          <h3 className="text-xs font-extrabold text-zinc-700 dark:text-slate-300 uppercase tracking-wider">
-            Últimos abastecimentos ({truck.plate})
+        <section className="bg-white dark:bg-[#111926] rounded-2xl border border-slate-200 dark:border-emerald-500/25 p-4 space-y-2 shadow-sm">
+          <h3 className="text-xs font-black text-slate-900 dark:text-white uppercase tracking-wider">
+            Últimos Abastecimentos ({truck.plate})
           </h3>
-          <div className="divide-y divide-zinc-100 dark:divide-slate-800">
+          <div className="divide-y divide-slate-100 dark:divide-slate-800">
             {recentLogs.slice(0, 5).map((f) => (
-              <div key={f.id} className="py-2 flex items-center justify-between text-xs">
+              <div key={f.id} className="py-2.5 flex items-center justify-between text-xs">
                 <div>
-                  <span className="font-bold text-black dark:text-white">
-                    {Number(f.liters) > 0 ? `${Number(f.liters).toLocaleString('pt-BR')} L • ` : 'Rascunho • '}
+                  <span className="font-extrabold text-slate-950 dark:text-white">
                     {Number(f.odometer).toLocaleString('pt-BR')} km
                   </span>
-                  <span className="block text-[11px] text-zinc-500">{formatDate(f.date)}</span>
+                  <span className="block text-[11px] font-semibold text-slate-600 dark:text-slate-300">
+                    {formatDate(f.date)}
+                  </span>
                 </div>
-                <strong className="text-sm font-extrabold text-black dark:text-white">
+                <strong className="text-sm font-black text-emerald-700 dark:text-emerald-300">
                   {Number(f.totalAmount) > 0 ? formatBRL(f.totalAmount) : 'Em conferência'}
                 </strong>
               </div>
@@ -2850,28 +2262,30 @@ function OdometerForm({
   return (
     <form
       onSubmit={submit}
-      className="bg-white rounded-xl border border-zinc-200 p-4 space-y-3.5 shadow-sm"
+      className="bg-white dark:bg-[#111926] rounded-2xl border border-slate-200 dark:border-emerald-500/25 p-4 space-y-4 shadow-sm"
     >
-      <div className="border-b border-zinc-100 pb-2">
-        <h2 className="text-base font-extrabold text-black">Atualizar Hodômetro</h2>
-        <p className="text-xs text-zinc-500">Quilometragem atual no painel</p>
+      <div className="border-b border-slate-200 dark:border-slate-800 pb-2.5">
+        <h2 className="text-base font-black text-slate-950 dark:text-white">Atualizar Hodômetro</h2>
+        <p className="text-xs font-semibold text-slate-700 dark:text-slate-200">
+          Quilometragem atual no painel do cavalo {truck.plate}
+        </p>
       </div>
 
-      <div className="p-3 bg-zinc-100 rounded-xl text-xs font-bold text-zinc-800 flex justify-between items-center">
-        <span>Último registrado:</span>
-        <span className="text-sm font-extrabold text-black">
+      <div className="p-3.5 bg-slate-100 dark:bg-[#0b111a] border border-slate-200 dark:border-slate-800 rounded-xl text-xs font-extrabold text-slate-800 dark:text-slate-200 flex justify-between items-center">
+        <span>Último KM registrado:</span>
+        <span className="text-sm font-black text-slate-950 dark:text-emerald-300">
           {truck.currentOdometer.toLocaleString('pt-BR')} km
         </span>
       </div>
 
       <div>
-        <label className={labelCls}>Novo KM no Painel</label>
+        <label className={labelCls}>Novo KM no Painel *</label>
         <input
           required
           type="number"
           inputMode="numeric"
           min={truck.currentOdometer > 0 ? truck.currentOdometer : 1}
-          className={fieldCls}
+          className={`${fieldCls} !h-16 !text-2xl text-center`}
           value={odometer}
           onChange={(e) => setOdometer(e.target.value)}
           placeholder="Digite o KM atual"
@@ -2900,22 +2314,22 @@ function CommissionTag({
   const v = Number(value) || 0;
   if (v <= 0) {
     return (
-      <span className="inline-flex items-center rounded-lg bg-zinc-100 border border-zinc-200 px-2 py-0.5 text-[11px] font-bold text-zinc-600">
+      <span className="inline-flex items-center rounded-lg bg-slate-100 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 px-2.5 py-1 text-[11px] font-extrabold text-slate-800 dark:text-slate-200">
         Comissão a definir
       </span>
     );
   }
   return (
     <span
-      className={`inline-flex flex-col items-end rounded-lg bg-emerald-50 border border-emerald-300 ${
-        size === 'lg' ? 'px-3 py-1.5' : 'px-2 py-0.5'
+      className={`inline-flex flex-col items-end rounded-xl bg-emerald-50 dark:bg-emerald-500/20 border border-emerald-400/60 ${
+        size === 'lg' ? 'px-3 py-1.5' : 'px-2.5 py-1'
       }`}
     >
-      <span className="text-[9px] font-extrabold uppercase tracking-wider text-emerald-700 leading-tight">
+      <span className="text-[9px] font-black uppercase tracking-wider text-emerald-800 dark:text-emerald-300 leading-tight">
         {isEstimate ? 'Comissão estimada' : 'Sua comissão'}
       </span>
       <span
-        className={`font-extrabold text-emerald-700 leading-tight ${
+        className={`font-black text-emerald-800 dark:text-emerald-300 leading-tight ${
           size === 'lg' ? 'text-lg' : 'text-sm'
         }`}
       >
@@ -3190,7 +2604,7 @@ function DriverDashboardView({
           onClick={() => onGoTo('cargo')}
           className="bg-white dark:bg-[#111926] rounded-xl border border-slate-200 dark:border-slate-800 p-3 text-left shadow-sm transition-colors hover:border-emerald-500/40"
         >
-          <span className="text-[10px] font-bold uppercase text-slate-500 dark:text-slate-400 flex items-center gap-1">
+          <span className="text-[10px] font-bold uppercase text-slate-700 dark:text-slate-200 flex items-center gap-1">
             <Package className="w-3.5 h-3.5 text-emerald-500" /> Carga atual
           </span>
           {activeTrip ? (
@@ -3198,7 +2612,7 @@ function DriverDashboardView({
               <span className="text-sm font-extrabold text-slate-900 dark:text-white block truncate mt-1">
                 {activeTrip.cargoDescription || 'Em viagem'}
               </span>
-              <span className="text-[11px] text-slate-600 dark:text-slate-400 block truncate">
+              <span className="text-[11px] text-slate-700 dark:text-slate-200 block truncate">
                 → {activeTrip.destination}
               </span>
               {Number(activeTrip.commission) > 0 && (
@@ -3217,7 +2631,7 @@ function DriverDashboardView({
           onClick={() => onGoTo('agenda')}
           className="bg-white dark:bg-[#111926] rounded-xl border border-slate-200 dark:border-slate-800 p-3 text-left shadow-sm transition-colors hover:border-emerald-500/40"
         >
-          <span className="text-[10px] font-bold uppercase text-slate-500 dark:text-slate-400 flex items-center gap-1">
+          <span className="text-[10px] font-bold uppercase text-slate-700 dark:text-slate-200 flex items-center gap-1">
             <CalendarClock className="w-3.5 h-3.5 text-emerald-500" /> Próxima carga
           </span>
           {nextSchedule ? (
@@ -3231,7 +2645,7 @@ function DriverDashboardView({
                   minute: '2-digit',
                 })}
               </span>
-              <span className="text-[11px] text-slate-600 dark:text-slate-400 block truncate">
+              <span className="text-[11px] text-slate-700 dark:text-slate-200 block truncate">
                 → {nextSchedule.destination}
               </span>
               {Number(nextSchedule.commission) > 0 && (
@@ -3250,17 +2664,17 @@ function DriverDashboardView({
           onClick={() => onGoTo('expense')}
           className="bg-white dark:bg-[#111926] rounded-xl border border-slate-200 dark:border-slate-800 p-3 text-left shadow-sm transition-colors hover:border-emerald-500/40"
         >
-          <span className="text-[10px] font-bold uppercase text-slate-500 dark:text-slate-400 flex items-center gap-1">
+          <span className="text-[10px] font-bold uppercase text-slate-700 dark:text-slate-200 flex items-center gap-1">
             <Receipt className="w-3.5 h-3.5 text-emerald-500" /> Despesas do mês
           </span>
           <span className="text-base font-extrabold text-slate-900 dark:text-white block mt-1">
             {formatBRL(monthExpenseTotal)}
           </span>
-          <span className="text-[11px] text-slate-500 dark:text-slate-400">Lançadas por você</span>
+          <span className="text-[11px] text-slate-700 dark:text-slate-200">Lançadas por você</span>
         </button>
 
         <div className="bg-white dark:bg-[#111926] rounded-xl border border-slate-200 dark:border-slate-800 p-3 shadow-sm transition-colors">
-          <span className="text-[10px] font-bold uppercase text-slate-500 dark:text-slate-400 flex items-center gap-1">
+          <span className="text-[10px] font-bold uppercase text-slate-700 dark:text-slate-200 flex items-center gap-1">
             <Gauge className="w-3.5 h-3.5 text-emerald-500" /> Média por carga
           </span>
           <span className="text-base font-extrabold text-slate-900 dark:text-white block mt-1">
@@ -3270,7 +2684,7 @@ function DriverDashboardView({
                 : 0
             )}
           </span>
-          <span className="text-[11px] text-slate-500 dark:text-slate-400">de comissão</span>
+          <span className="text-[11px] text-slate-700 dark:text-slate-200">de comissão</span>
         </div>
       </div>
 
@@ -3298,7 +2712,7 @@ function DriverDashboardView({
                 <p className="text-xs font-extrabold text-slate-900 dark:text-white truncate">
                   {s.origin} → {s.destination}
                 </p>
-                <p className="text-[11px] text-slate-600 dark:text-slate-400 truncate">
+                <p className="text-[11px] text-slate-700 dark:text-slate-200 truncate">
                   {new Date(s.pickupDate).toLocaleString('pt-BR', {
                     timeZone: 'UTC',
                     day: '2-digit',
@@ -3321,11 +2735,11 @@ function DriverDashboardView({
           <h3 className="text-xs font-extrabold uppercase tracking-wider text-slate-800 dark:text-slate-200">
             Comissão por viagem • {selectedLabel}
           </h3>
-          <span className="text-[11px] font-bold text-slate-500 dark:text-slate-400">{monthTrips.length} viagem(ns)</span>
+          <span className="text-[11px] font-bold text-slate-700 dark:text-slate-200">{monthTrips.length} viagem(ns)</span>
         </div>
 
         {monthTrips.length === 0 ? (
-          <p className="text-xs text-slate-500 dark:text-slate-400 py-3 text-center">
+          <p className="text-xs text-slate-700 dark:text-slate-200 py-3 text-center">
             Nenhuma viagem registrada neste mês.
           </p>
         ) : (
@@ -3345,14 +2759,14 @@ function DriverDashboardView({
                   >
                     {t.status === 'EM_VIAGEM' ? 'Em viagem' : 'Entregue'}
                   </span>
-                  <span className="text-[11px] text-slate-500 dark:text-slate-400">
+                  <span className="text-[11px] text-slate-700 dark:text-slate-200">
                     {t.startDate ? formatDate(t.startDate) : ''}
                   </span>
                 </div>
                 <p className="text-xs font-extrabold text-slate-900 dark:text-white truncate mt-0.5">
                   {t.origin} → {t.destination}
                 </p>
-                <p className="text-[11px] text-slate-600 dark:text-slate-400 truncate">
+                <p className="text-[11px] text-slate-700 dark:text-slate-200 truncate">
                   {t.cargoDescription || 'Carga'} • {t.customerName}
                 </p>
               </div>
@@ -3361,7 +2775,7 @@ function DriverDashboardView({
           ))
         )}
 
-        <p className="text-[10px] text-slate-500 dark:text-slate-400 pt-1">
+        <p className="text-[10px] text-slate-700 dark:text-slate-200 pt-1">
           “Sua comissão” = valor definido pela administração no agendamento. “Estimada” = calculada
           pelo seu percentual padrão ({pct}%). Valores finais são confirmados no fechamento.
         </p>
@@ -3380,7 +2794,7 @@ function DriverDashboardView({
                   <h3 className="text-sm font-extrabold text-slate-900 dark:text-white">
                     Relatório de Desempenho
                   </h3>
-                  <p className="text-[11px] text-slate-500 dark:text-slate-400">
+                  <p className="text-[11px] text-slate-700 dark:text-slate-200">
                     {ctx.driver?.name ?? ctx.userName} • {selectedLabel}
                   </p>
                 </div>
@@ -3397,7 +2811,7 @@ function DriverDashboardView({
             {/* Resumo executivo do relatório */}
             <div className="grid grid-cols-2 gap-2 text-xs">
               <div className="p-3 rounded-xl bg-slate-50 dark:bg-[#0b111a]/80 border border-slate-200 dark:border-slate-800">
-                <span className="text-[10px] font-bold uppercase text-slate-500 dark:text-slate-400 block">
+                <span className="text-[10px] font-bold uppercase text-slate-700 dark:text-slate-200 block">
                   Cargas Realizadas
                 </span>
                 <span className="text-lg font-extrabold text-slate-900 dark:text-white block mt-0.5">
@@ -3409,37 +2823,37 @@ function DriverDashboardView({
               </div>
 
               <div className="p-3 rounded-xl bg-slate-50 dark:bg-[#0b111a]/80 border border-slate-200 dark:border-slate-800">
-                <span className="text-[10px] font-bold uppercase text-slate-500 dark:text-slate-400 block">
+                <span className="text-[10px] font-bold uppercase text-slate-700 dark:text-slate-200 block">
                   KM Rodado no Mês
                 </span>
                 <span className="text-lg font-extrabold text-slate-900 dark:text-white block mt-0.5">
                   {stats.km.toLocaleString('pt-BR')} km
                 </span>
-                <span className="text-[10px] text-slate-500 dark:text-slate-400 font-semibold">
+                <span className="text-[10px] text-slate-700 dark:text-slate-200 font-semibold">
                   Média: {stats.doneCount + stats.runningCount > 0 ? Math.round(stats.km / (stats.doneCount + stats.runningCount)) : 0} km/viagem
                 </span>
               </div>
 
               <div className="p-3 rounded-xl bg-slate-50 dark:bg-[#0b111a]/80 border border-slate-200 dark:border-slate-800">
-                <span className="text-[10px] font-bold uppercase text-slate-500 dark:text-slate-400 block">
+                <span className="text-[10px] font-bold uppercase text-slate-700 dark:text-slate-200 block">
                   Comissão Líquida
                 </span>
                 <span className="text-lg font-extrabold text-emerald-600 dark:text-emerald-400 block mt-0.5">
                   {formatBRL(stats.total)}
                 </span>
-                <span className="text-[10px] text-slate-500 dark:text-slate-400">
+                <span className="text-[10px] text-slate-700 dark:text-slate-200">
                   {stats.confirmed > 0 ? `${formatBRL(stats.confirmed)} faturado` : 'Aguardando entrega'}
                 </span>
               </div>
 
               <div className="p-3 rounded-xl bg-slate-50 dark:bg-[#0b111a]/80 border border-slate-200 dark:border-slate-800">
-                <span className="text-[10px] font-bold uppercase text-slate-500 dark:text-slate-400 block">
+                <span className="text-[10px] font-bold uppercase text-slate-700 dark:text-slate-200 block">
                   Despesas Lançadas
                 </span>
                 <span className="text-lg font-extrabold text-rose-600 dark:text-rose-400 block mt-0.5">
                   {formatBRL(monthExpenseTotal)}
                 </span>
-                <span className="text-[10px] text-slate-500 dark:text-slate-400">
+                <span className="text-[10px] text-slate-700 dark:text-slate-200">
                   Alimentação, pedágio, etc.
                 </span>
               </div>
@@ -3479,7 +2893,7 @@ function DriverDashboardView({
                         <p className="font-extrabold text-slate-900 dark:text-white truncate">
                           {idx + 1}. {t.origin} → {t.destination}
                         </p>
-                        <p className="text-[10px] text-slate-500 dark:text-slate-400 truncate">
+                        <p className="text-[10px] text-slate-700 dark:text-slate-200 truncate">
                           {t.cargoDescription || 'Carga'} • {t.distanceKm || 0} km
                         </p>
                       </div>

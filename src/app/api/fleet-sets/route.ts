@@ -1,5 +1,4 @@
 import { NextResponse } from 'next/server';
-import { ZodError } from 'zod';
 import { prisma } from '@/lib/prisma';
 import { serialize } from '@/lib/serialize';
 import { requireAdmin } from '@/lib/auth';
@@ -7,7 +6,7 @@ import { refreshOverdueInstallments } from '@/lib/fleetSets';
 
 export const dynamic = 'force-dynamic';
 
-/** Painel de Frota & Engates + Financiamentos + rascunhos de abastecimento (somente Admin). */
+/** Painel de Frota (Cavalos + Carrocerias + Engates) + rascunhos de abastecimento (somente Admin). */
 export async function GET() {
   const guard = await requireAdmin();
   if (!guard.ok) return guard.response;
@@ -23,8 +22,13 @@ export async function GET() {
           brand: true,
           model: true,
           year: true,
-          status: true,
+          tankCapacityLiters: true,
+          initialOdometer: true,
           currentOdometer: true,
+          renavam: true,
+          chassis: true,
+          status: true,
+          createdAt: true,
           currentTrailerId: true,
           currentTrailer: true,
         },

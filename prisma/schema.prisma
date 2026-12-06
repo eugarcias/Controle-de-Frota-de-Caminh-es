@@ -656,6 +656,7 @@ model Receivable {
   id                String        @id @default(uuid()) @db.Uuid
   description       String
   customerId        String?       @map("customer_id") @db.Uuid
+  customerName      String?       @map("customer_name")
   tripId            String?       @map("trip_id") @db.Uuid
   categoryId        String?       @map("category_id") @db.Uuid
   bankAccountId     String?       @map("bank_account_id") @db.Uuid
@@ -666,6 +667,9 @@ model Receivable {
   receivedDate      DateTime?     @map("received_date")
   status            FinanceStatus @default(ABERTO)
   documentNumber    String?       @map("document_number")
+  installment       Int           @default(1)
+  totalInstallments Int           @default(1) @map("total_installments")
+  notes             String?
   bankTransactionId String?       @unique @map("bank_transaction_id") @db.Uuid
 
   customer        Customer?          @relation(fields: [customerId], references: [id])
@@ -1087,6 +1091,7 @@ enum TrailerStatus {
 enum AssetType {
   TRACTOR
   TRAILER
+  GERAL
 }
 
 enum InstallmentStatus {
@@ -1130,7 +1135,9 @@ model CouplingHistory {
 
 model VehicleInstallment {
   id                String            @id @default(uuid()) @db.Uuid
-  assetType         AssetType         @map("asset_type")
+  category          String            @default("Financiamento / Consórcio")
+  supplierName      String?           @map("supplier_name")
+  assetType         AssetType         @default(GERAL) @map("asset_type")
   tractorId         String?           @map("tractor_id") @db.Uuid
   trailerId         String?           @map("trailer_id") @db.Uuid
   description       String

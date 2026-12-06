@@ -28,9 +28,9 @@ export async function POST(req: Request) {
 
   try {
     const body = Body.parse(await req.json());
-    if (!body.draft && (!body.liters || !body.totalAmount))
-      return NextResponse.json({ error: 'Informe litros e valor total.' }, { status: 400 });
-    if (body.draft && !body.receiptPhotoUrl && !body.liters)
+    if (!body.draft && !body.totalAmount)
+      return NextResponse.json({ error: 'Informe o valor total do abastecimento.' }, { status: 400 });
+    if (body.draft && !body.receiptPhotoUrl && !body.totalAmount)
       return NextResponse.json({ error: 'No rascunho, envie ao menos a foto do cupom.' }, { status: 400 });
 
     if (!(await allowedTruckIds(profile)).includes(body.truckId))
@@ -52,8 +52,7 @@ export async function POST(req: Request) {
         { status: 400 }
       );
 
-    // 2. Proteção inteligente contra duplicidade de conteúdo:
-    // Mesmo caminhão com o mesmo odômetro OU mesmo caminhão, litros e valor nos últimos 30 minutos
+    // 2. Proteção inteligente contra duplicidade de conteúdo
     const parsedDate = new Date(body.date);
     const windowStart = new Date(parsedDate.getTime() - 30 * 60 * 1000);
     const windowEnd = new Date(parsedDate.getTime() + 30 * 60 * 1000);
@@ -64,8 +63,8 @@ export async function POST(req: Request) {
         isDraft: body.draft,
         OR: [
           { odometer: body.odometer },
-          ...(body.liters && body.totalAmount
-            ? [{ liters: body.liters, totalAmount: body.totalAmount, date: { gte: windowStart, lte: windowEnd } }]
+          ...(body.totalAmount
+            ? [{ totalAmount: body.totalAmount, date: { gte: windowStart, lte: windowEnd } }]
             : []),
         ],
       },
@@ -75,9 +74,24 @@ export async function POST(req: Request) {
       return NextResponse.json(serialize({ ...existingDuplicate, deduplicated: true }), { status: 200 });
     }
 
-    const liters = body.liters ?? 0;
     const totalAmount = body.totalAmount ?? 0;
-    const pricePerLiter = body.pricePerLiter ?? (liters > 0 ? Number((totalAmount / liters).toFixed(3)) : 0);
+    let liters = body.liters ?? 0;
+    let pricePerLiter = body.pricePerLiter ?? 0;
+
+    // Se o motorista informou apenas Valor Total + Hodômetro + Foto, calcula litros pela média do diesel
+    if (!body.draft && totalAmount > 0 && liters <= 0) {
+      if (pricePerLiter <= 0) {
+        const lastLog = await prisma.fuelLog.findFirst({
+          where: { isDraft: false, pricePerLiter: { gte: 3, lte: 15 } },
+          orderBy: { date: 'desc' },
+          select: { pricePerLiter: true },
+        });
+        pricePerLiter = lastLog?.pricePerLiter ? Number(lastLog.pricePerLiter) : 6.1;
+      }
+      liters = Number((totalAmount / pricePerLiter).toFixed(2));
+    } else if (liters > 0 && pricePerLiter <= 0 && totalAmount > 0) {
+      pricePerLiter = Number((totalAmount / liters).toFixed(3));
+    }
 
     const row = await prisma.fuelLog.create({
       data: {
@@ -88,7 +102,7 @@ export async function POST(req: Request) {
         odometer: body.odometer,
         fuelType: body.fuelType,
         liters,
-        pricePerLiter,
+        pricePerLiter: Number(pricePerLiter.toFixed(3)),
         totalAmount,
         isDraft: body.draft,
         arlaLiters: body.arlaLiters,
@@ -100,7 +114,6 @@ export async function POST(req: Request) {
 
     // Atualiza o hodômetro do caminhão e memoriza como último caminhão usado pelo motorista
     await Promise.all([
-      // Rascunho só atualiza o hodômetro oficial depois que o Admin validar
       body.draft
         ? Promise.resolve()
         : prisma.truck.updateMany({

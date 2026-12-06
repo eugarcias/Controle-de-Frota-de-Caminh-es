@@ -11,6 +11,8 @@ export async function PATCH(req: Request, { params }: { params: { id: string } }
   try {
     const b = InstallmentPatchSchema.parse(await req.json());
     const data: Record<string, unknown> = {};
+    if (b.category !== undefined) data.category = b.category;
+    if (b.supplierName !== undefined) data.supplierName = b.supplierName;
     if (b.description !== undefined) data.description = b.description;
     if (b.amount !== undefined) data.amount = b.amount;
     if (b.dueDate !== undefined) data.dueDate = parseDueDate(b.dueDate);
