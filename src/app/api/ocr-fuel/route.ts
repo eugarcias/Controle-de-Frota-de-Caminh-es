@@ -207,49 +207,49 @@ export async function POST(req: Request) {
 
     const isPdf = mimeType === 'application/pdf' || fileName.endsWith('.pdf');
 
-    // 2. Google Gemini Vision / Document AI (gemini-4-hydrogen via Interactions API oficial @google/genai)
+    // 2. Google Gemini Vision / Document AI via Interactions API oficial (@google/genai)
+    // Prioriza gemini-3.5-flash-lite (alta cota no plano gratuito e resposta rápida) com fallback automático.
     const geminiKeyInfo = await resolveGeminiApiKey();
     if (geminiKeyInfo.key) {
-      try {
-        const ai = new GoogleGenAI({ apiKey: geminiKeyInfo.key });
-        const mediaBlock = isPdf
-          ? ({ type: 'document', data: base64Data, mime_type: 'application/pdf' } as const)
-          : ({
-              type: 'image',
-              data: base64Data,
-              mime_type: (mimeType.startsWith('image/') ? mimeType : 'image/jpeg') as
-                | 'image/jpeg'
-                | 'image/png'
-                | 'image/webp',
-            } as const);
+      const ai = new GoogleGenAI({ apiKey: geminiKeyInfo.key });
+      const mediaBlock = isPdf
+        ? ({ type: 'document', data: base64Data, mime_type: 'application/pdf' } as const)
+        : ({
+            type: 'image',
+            data: base64Data,
+            mime_type: (mimeType.startsWith('image/') ? mimeType : 'image/jpeg') as
+              | 'image/jpeg'
+              | 'image/png'
+              | 'image/webp',
+          } as const);
 
-        const interaction = await ai.interactions.create({
-          model: 'gemini-4-hydrogen',
-          store: false,
-          input: [{ type: 'text', text: PROMPT_BR_FUEL }, mediaBlock],
-          response_format: {
-            type: 'text',
-            mime_type: 'application/json',
-            schema: EXTRACTION_SCHEMA,
-          },
-        });
+      const candidateModels = ['gemini-3.5-flash-lite', 'gemini-4-hydrogen', 'gemini-4-argon'];
+      for (const model of candidateModels) {
+        try {
+          const interaction = await ai.interactions.create({
+            model,
+            store: false,
+            input: [{ type: 'text', text: PROMPT_BR_FUEL }, mediaBlock],
+            response_format: EXTRACTION_SCHEMA,
+          });
 
-        const outputText = interaction.output_text;
-        if (outputText) {
-          const jsonText = outputText.replace(/^```json\s*/i, '').replace(/```\s*$/i, '').trim();
-          const parsedRaw = JSON.parse(jsonText) as Record<string, unknown>;
-          const clean = sanitizeExtracted(parsedRaw);
-          if (clean.totalAmount > 0 || clean.liters > 0) {
-            const out: OcrResponse = {
-              ...clean,
-              source: 'gemini',
-              message: `Nota fiscal lida com sucesso via Gemini Vision IA (${clean.liters.toLocaleString('pt-BR')} L • R$ ${clean.totalAmount.toLocaleString('pt-BR', { minimumFractionDigits: 2 })})!`,
-            };
-            return NextResponse.json(out);
+          const outputText = interaction.output_text;
+          if (outputText) {
+            const jsonText = outputText.replace(/^```json\s*/i, '').replace(/```\s*$/i, '').trim();
+            const parsedRaw = JSON.parse(jsonText) as Record<string, unknown>;
+            const clean = sanitizeExtracted(parsedRaw);
+            if (clean.totalAmount > 0 || clean.liters > 0) {
+              const out: OcrResponse = {
+                ...clean,
+                source: 'gemini',
+                message: `Nota fiscal lida com sucesso via Gemini Vision IA (${clean.liters.toLocaleString('pt-BR')} L • R$ ${clean.totalAmount.toLocaleString('pt-BR', { minimumFractionDigits: 2 })})!`,
+              };
+              return NextResponse.json(out);
+            }
           }
+        } catch (geminiErr) {
+          console.error(`Erro na leitura Gemini (${model}), tentando próximo modelo:`, geminiErr);
         }
-      } catch (geminiErr) {
-        console.error('Erro na leitura Gemini 4 Hydrogen, tentando alternativa:', geminiErr);
       }
     }
 
