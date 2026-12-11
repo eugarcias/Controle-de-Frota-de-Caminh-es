@@ -37,6 +37,7 @@ import { Combobox } from '@/components/ui/combobox';
 import { DESTINATION_STATES, splitDestination } from '@/lib/geo';
 import { useDieselParams, calcLitersByAvgPrice } from '@/lib/dieselParams';
 import { useCargoTypes } from '@/lib/cargoTypes';
+import { useCityCatalog } from '@/lib/cityCatalog';
 
 interface FreightTripsViewProps {
   trips: FreightTrip[];
@@ -120,6 +121,17 @@ export const FreightTripsView: React.FC<FreightTripsViewProps> = ({
   const { params: dieselParams, updateParams: updateDieselParams } = useDieselParams();
   const existingCargos = useMemo(() => trips.map((t) => t.cargoDescription), [trips]);
   const { cargoOptions, addCargoItem } = useCargoTypes(existingCargos);
+  const existingOrigins = useMemo(() => trips.map((t) => t.origin), [trips]);
+  const existingDestCities = useMemo(
+    () => trips.map((t) => t.destinationCity || splitDestination(t.destination)?.city || t.destination),
+    [trips]
+  );
+  const { cityOptions, defaultOrigin, defaultDestination, addCity, rememberRoute } = useCityCatalog(
+    existingOrigins,
+    existingDestCities
+  );
+  const [quickCityTarget, setQuickCityTarget] = useState<'origin' | 'destinationCity' | null>(null);
+  const [quickCityText, setQuickCityText] = useState('');
 
   const [viewTab, setViewTab] = useState<'fretes' | 'diesel'>('fretes');
   const [selectedTruck, setSelectedTruck] = useState<string>('ALL');
@@ -264,15 +276,20 @@ export const FreightTripsView: React.FC<FreightTripsViewProps> = ({
     setEditingTripId(null);
     setDieselOnlyMode(false);
     setQuickCargoOpen(false);
+    setQuickCityTarget(null);
     setModalTab(initialTab);
     const defaultTruck =
       (selectedTruck !== 'ALL' ? trucks.find((t) => t.id === selectedTruck) : null) ?? trucks[0];
+    const pairedDriver =
+      (defaultTruck ? drivers.find((d) => d.truckId === defaultTruck.id) : null) ?? drivers[0];
     const todayIso = new Date().toISOString().slice(0, 10);
     setForm({
       ...emptyForm,
       truckId: defaultTruck?.id ?? '',
-      driverId: drivers[0]?.id ?? '',
+      driverId: pairedDriver?.id ?? '',
       customerId: customers[0]?.id ?? '',
+      origin: defaultOrigin,
+      destinationCity: defaultDestination,
       destinationState: 'RS',
       cargoDescription: cargoOptions[0]?.value ?? 'Cerveja',
       startDate: todayIso,
@@ -283,7 +300,7 @@ export const FreightTripsView: React.FC<FreightTripsViewProps> = ({
     setModalDiesel({
       ...emptyDieselForm,
       truckId: defaultTruck?.id ?? '',
-      driverId: drivers[0]?.id ?? '',
+      driverId: pairedDriver?.id ?? '',
       date: todayIso,
       odometer: defaultTruck ? String(defaultTruck.currentOdometer) : '',
     });
@@ -534,6 +551,7 @@ export const FreightTripsView: React.FC<FreightTripsViewProps> = ({
     setSavingModal(true);
     try {
       addCargoItem(form.cargoDescription.trim());
+      rememberRoute(form.origin.trim(), city);
 
       if (editingTripId) {
         const existingTrip = trips.find((t) => t.id === editingTripId);
@@ -1333,14 +1351,17 @@ export const FreightTripsView: React.FC<FreightTripsViewProps> = ({
                         value={form.truckId}
                         onChange={(v) => {
                           const trk = trucks.find((t) => t.id === v);
+                          const fixedDrv = drivers.find((d) => d.truckId === v);
                           setForm((f) => ({
                             ...f,
                             truckId: v,
+                            driverId: fixedDrv ? fixedDrv.id : f.driverId,
                             initialKm: trk ? String(trk.currentOdometer) : f.initialKm,
                           }));
                           setModalDiesel((d) => ({
                             ...d,
                             truckId: v,
+                            driverId: fixedDrv ? fixedDrv.id : d.driverId,
                             odometer: trk ? String(trk.currentOdometer) : d.odometer,
                           }));
                         }}
@@ -1359,8 +1380,20 @@ export const FreightTripsView: React.FC<FreightTripsViewProps> = ({
                         options={driverOptions}
                         value={form.driverId}
                         onChange={(v) => {
-                          setForm((f) => ({ ...f, driverId: v }));
-                          setModalDiesel((d) => ({ ...d, driverId: v }));
+                          const drv = drivers.find((d) => d.id === v);
+                          const fixedTrk = drv?.truckId ? trucks.find((t) => t.id === drv.truckId) : null;
+                          setForm((f) => ({
+                            ...f,
+                            driverId: v,
+                            truckId: fixedTrk ? fixedTrk.id : f.truckId,
+                            initialKm: fixedTrk ? String(fixedTrk.currentOdometer) : f.initialKm,
+                          }));
+                          setModalDiesel((d) => ({
+                            ...d,
+                            driverId: v,
+                            truckId: fixedTrk ? fixedTrk.id : d.truckId,
+                            odometer: fixedTrk ? String(fixedTrk.currentOdometer) : d.odometer,
+                          }));
                         }}
                         placeholder="Selecione o motorista"
                         searchPlaceholder="Buscar por nome..."
@@ -1381,24 +1414,86 @@ export const FreightTripsView: React.FC<FreightTripsViewProps> = ({
                   </legend>
                   <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3.5">
                     <Field label="Origem *">
-                      <input
-                        required
-                        className={inputCls}
+                      <Combobox
+                        options={cityOptions}
                         value={form.origin}
-                        onChange={set('origin')}
-                        placeholder="Cidade de origem"
+                        onChange={(val) => setForm((f) => ({ ...f, origin: val }))}
+                        placeholder="Cidade de origem..."
+                        searchPlaceholder="Buscar ou digitar nova cidade..."
+                        createLabel="+ Incluir cidade na hora"
+                        onCreate={(search) => {
+                          if (search.trim()) {
+                            const added = addCity(search);
+                            if (added) setForm((f) => ({ ...f, origin: added }));
+                          } else {
+                            setQuickCityText('');
+                            setQuickCityTarget('origin');
+                          }
+                        }}
                       />
                     </Field>
 
                     <Field label="Cidade de Destino *">
-                      <input
-                        required
-                        className={inputCls}
+                      <Combobox
+                        options={cityOptions}
                         value={form.destinationCity}
-                        onChange={set('destinationCity')}
-                        placeholder="Cidade de destino"
+                        onChange={(val) => setForm((f) => ({ ...f, destinationCity: val }))}
+                        placeholder="Cidade de destino..."
+                        searchPlaceholder="Buscar ou digitar nova cidade..."
+                        createLabel="+ Incluir cidade na hora"
+                        onCreate={(search) => {
+                          if (search.trim()) {
+                            const added = addCity(search);
+                            if (added) setForm((f) => ({ ...f, destinationCity: added }));
+                          } else {
+                            setQuickCityText('');
+                            setQuickCityTarget('destinationCity');
+                          }
+                        }}
                       />
                     </Field>
+
+                    {quickCityTarget && (
+                      <div className="sm:col-span-2 lg:col-span-4 flex items-center gap-2 p-2.5 rounded-xl bg-emerald-500/10 border border-emerald-500/30">
+                        <input
+                          autoFocus
+                          className={`${inputCls} flex-1`}
+                          value={quickCityText}
+                          onChange={(e) => setQuickCityText(e.target.value)}
+                          placeholder={`Digite o nome da nova cidade (${quickCityTarget === 'origin' ? 'Origem' : 'Destino'})`}
+                          onKeyDown={(e) => {
+                            if (e.key === 'Enter') {
+                              e.preventDefault();
+                              const added = addCity(quickCityText);
+                              if (added) {
+                                setForm((f) => ({ ...f, [quickCityTarget]: added }));
+                                setQuickCityTarget(null);
+                              }
+                            }
+                          }}
+                        />
+                        <button
+                          type="button"
+                          onClick={() => {
+                            const added = addCity(quickCityText);
+                            if (added) {
+                              setForm((f) => ({ ...f, [quickCityTarget]: added }));
+                              setQuickCityTarget(null);
+                            }
+                          }}
+                          className="px-3.5 py-2 rounded-xl bg-emerald-500 text-slate-950 text-xs font-extrabold shrink-0"
+                        >
+                          Cadastrar Cidade
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => setQuickCityTarget(null)}
+                          className="p-2 text-slate-400 hover:text-white"
+                        >
+                          <X className="w-4 h-4" />
+                        </button>
+                      </div>
+                    )}
 
                     <Field label="UF de Destino *">
                       <select

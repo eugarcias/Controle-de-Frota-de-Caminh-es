@@ -442,15 +442,26 @@ export const mockFreightTrips: FreightTrip[] = [
 
 export interface MetricsInput {
   trucks: Truck[];
+  drivers?: Driver[];
   fuelLogs: FuelLog[];
   maintenanceLogs: MaintenanceLog[];
   trips: FreightTrip[];
   travelExpenses?: TravelExpenseRecord[];
 }
 
+export function resolveTripCommissionValue(trip: FreightTrip, drivers: Driver[] = []): number {
+  if (trip.driverCommission !== null && trip.driverCommission !== undefined) {
+    return Number(trip.driverCommission) || 0;
+  }
+  const drv = drivers.find((d) => d.id === trip.driverId);
+  const pct = drv?.commissionPercent != null ? Number(drv.commissionPercent) : 10;
+  return Number((((Number(trip.grossFreightValue) || 0) * pct) / 100).toFixed(2));
+}
+
 export function computeDashboardMetrics(data: MetricsInput): DashboardMetrics {
   const {
     trucks: inputTrucks,
+    drivers: inputDrivers = [],
     fuelLogs: inputFuelLogs,
     maintenanceLogs: inputMaintenanceLogs,
     trips: inputTrips,
@@ -475,9 +486,19 @@ export function computeDashboardMetrics(data: MetricsInput): DashboardMetrics {
   const totalOtherCosts =
     inputTrips.reduce((acc, t) => acc + t.loadingUnloadingCosts + t.otherExpenses, 0) +
     standaloneOther;
+  const totalCommissions = inputTrips.reduce(
+    (acc, t) => acc + resolveTripCommissionValue(t, inputDrivers),
+    0
+  );
 
+  // Custo Operacional Total inclui integralmente a comissão dos motoristas
   const totalExpenses =
-    totalFuelCost + totalArlaCost + totalMaintenanceCost + totalTollCosts + totalOtherCosts;
+    totalFuelCost +
+    totalArlaCost +
+    totalMaintenanceCost +
+    totalTollCosts +
+    totalOtherCosts +
+    totalCommissions;
   const netProfit = totalRevenue - totalExpenses;
   const profitMarginPercent = totalRevenue > 0 ? (netProfit / totalRevenue) * 100 : 0;
 
@@ -494,12 +515,16 @@ export function computeDashboardMetrics(data: MetricsInput): DashboardMetrics {
     const dieselOnlyCost = truckFuel.reduce((sum, f) => sum + f.totalAmount, 0);
     const fCost = truckFuel.reduce((sum, f) => sum + f.totalAmount + f.arlaAmount, 0);
     const mCost = truckMaint.reduce((sum, m) => sum + m.totalCost, 0);
+    const cCost = truckTrips.reduce(
+      (sum, t) => sum + resolveTripCommissionValue(t, inputDrivers),
+      0
+    );
     const tCost =
       truckTrips.reduce(
         (sum, t) => sum + t.tollCosts + t.loadingUnloadingCosts + t.otherExpenses,
         0
       ) + truckStandaloneExp.reduce((sum, e) => sum + Number(e.amount || 0), 0);
-    const expTotal = fCost + mCost + tCost;
+    const expTotal = fCost + mCost + tCost + cCost;
 
     // Histórico mensal acumulado deste caminhão
     const monthlyHistory = calculateTruckMonthlyHistory(truckFuel, truck.id);
@@ -527,7 +552,7 @@ export function computeDashboardMetrics(data: MetricsInput): DashboardMetrics {
       cumulative.anomalyMessage ??
       null;
 
-    const cpk = calculateCPK(fCost, mCost, tCost, km);
+    const cpk = calculateCPK(fCost, mCost, tCost + cCost, km);
 
     return {
       truckId: truck.id,
@@ -540,6 +565,7 @@ export function computeDashboardMetrics(data: MetricsInput): DashboardMetrics {
       totalExpenses: expTotal,
       fuelCost: dieselOnlyCost,
       maintenanceCost: mCost,
+      commissionCost: cCost,
       averageKmL: cumulative.monthlyAvgKmL,
       monthlyAvgKmL: cumulative.monthlyAvgKmL,
       fuelCpk: cumulative.fuelCpk,
@@ -621,16 +647,16 @@ export function computeDashboardMetrics(data: MetricsInput): DashboardMetrics {
   const fleetCpk = calculateCPK(
     totalFuelCost + totalArlaCost,
     totalMaintenanceCost,
-    totalTollCosts + totalOtherCosts,
+    totalTollCosts + totalOtherCosts + totalCommissions,
     totalKmTraveled
   );
 
   const costBreakdown = [
-    { name: 'Diesel S10', value: Math.round(totalFuelCost), color: '#2fc43a' },
-    { name: 'Manutenção / Óleo', value: Math.round(totalMaintenanceCost), color: '#18181b' },
-    { name: 'Pedágios', value: Math.round(totalTollCosts), color: '#a8f04a' },
-    { name: 'Arla 32', value: Math.round(totalArlaCost), color: '#6b7280' },
-    { name: 'Despesas de Viagem', value: Math.round(totalOtherCosts), color: '#f59e0b' },
+    { name: 'Diesel S10', value: Math.round(totalFuelCost), color: '#10b981' },
+    { name: 'Comissões Motoristas', value: Math.round(totalCommissions), color: '#a855f7' },
+    { name: 'Manutenção / Oficina', value: Math.round(totalMaintenanceCost), color: '#0ea5e9' },
+    { name: 'Descarga & Despesas', value: Math.round(totalOtherCosts), color: '#f59e0b' },
+    { name: 'Pedágios & Arla', value: Math.round(totalTollCosts + totalArlaCost), color: '#64748b' },
   ];
 
   const dieselPriceTrend = [...inputFuelLogs]
@@ -650,6 +676,7 @@ export function computeDashboardMetrics(data: MetricsInput): DashboardMetrics {
   return {
     totalRevenue,
     totalExpenses,
+    totalCommissions,
     netProfit,
     profitMarginPercent: Number(profitMarginPercent.toFixed(1)),
     fleetAverageKmL,

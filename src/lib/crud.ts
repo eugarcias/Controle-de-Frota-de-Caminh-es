@@ -33,7 +33,18 @@ interface ResourceConfig {
 
 export const resources: Record<string, ResourceConfig> = {
   trucks: { model: 'truck', clientKey: 'trucks', schema: TruckSchema, orderBy: { plate: 'asc' } },
-  drivers: { model: 'driver', clientKey: 'drivers', schema: DriverSchema, orderBy: { name: 'asc' } },
+  drivers: {
+    model: 'driver',
+    clientKey: 'drivers',
+    schema: DriverSchema,
+    orderBy: { name: 'asc' },
+    afterCreate: async (row) => {
+      await prisma.userProfile.updateMany({
+        where: { driverId: row.id },
+        data: { truckId: row.truckId ?? null, canChangeTruck: false },
+      });
+    },
+  },
   customers: { model: 'customer', clientKey: 'customers', schema: CustomerSchema, orderBy: { name: 'asc' } },
   'tire-suppliers': {
     model: 'tireSupplier',
@@ -274,6 +285,7 @@ export async function deleteResource(slug: string, id: string) {
     // Limpeza segura em cascata para caminhões, motoristas e clientes quando excluídos pelo Admin
     if (slug === 'trucks') {
       await prisma.$transaction([
+        prisma.driver.updateMany({ where: { truckId: id }, data: { truckId: null } }),
         prisma.userProfile.updateMany({ where: { truckId: id }, data: { truckId: null } }),
         prisma.cargoSchedule.updateMany({ where: { truckId: id }, data: { truckId: null } }),
         prisma.travelExpense.deleteMany({ where: { truckId: id } }),

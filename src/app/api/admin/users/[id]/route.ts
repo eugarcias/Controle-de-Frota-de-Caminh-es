@@ -69,6 +69,10 @@ export async function PATCH(req: Request, { params }: { params: { id: string } }
       );
     }
 
+    const fixedCanChange = role === 'ADMIN' ? true : false;
+    const nextDriverId = body.driverId !== undefined ? body.driverId : existing.driverId;
+    const nextTruckId = body.truckId !== undefined ? body.truckId : existing.truckId;
+
     const updated = await prisma.userProfile.update({
       where: { id: params.id },
       data: {
@@ -76,12 +80,21 @@ export async function PATCH(req: Request, { params }: { params: { id: string } }
         name,
         role,
         active: body.active ?? existing.active,
-        driverId: body.driverId !== undefined ? body.driverId : existing.driverId,
-        truckId: body.truckId !== undefined ? body.truckId : existing.truckId,
+        driverId: nextDriverId,
+        truckId: nextTruckId,
         avatarUrl: body.avatarUrl !== undefined ? body.avatarUrl : existing.avatarUrl,
-        canChangeTruck: body.canChangeTruck !== undefined ? body.canChangeTruck : existing.canChangeTruck,
+        canChangeTruck: fixedCanChange,
       },
     });
+
+    if (role === 'DRIVER' && nextDriverId && body.truckId !== undefined) {
+      await prisma.driver
+        .update({
+          where: { id: nextDriverId },
+          data: { truckId: nextTruckId || null },
+        })
+        .catch(() => {});
+    }
 
     return NextResponse.json(
       serialize({

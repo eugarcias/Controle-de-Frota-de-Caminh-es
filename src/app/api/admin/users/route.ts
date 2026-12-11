@@ -114,7 +114,8 @@ export async function POST(req: Request) {
       );
     }
 
-    // 2. Atualiza ou cria na tabela userProfile
+    // 2. Atualiza ou cria na tabela userProfile (motorista fica sempre fixo no caminhão definido pelo Admin)
+    const fixedCanChange = body.role === 'ADMIN' ? true : false;
     const profile = await prisma.userProfile.upsert({
       where: { id: userId },
       create: {
@@ -126,7 +127,7 @@ export async function POST(req: Request) {
         driverId: body.driverId || null,
         truckId: body.truckId || null,
         avatarUrl: body.avatarUrl || null,
-        canChangeTruck: body.canChangeTruck ?? true,
+        canChangeTruck: fixedCanChange,
       },
       update: {
         email,
@@ -136,9 +137,18 @@ export async function POST(req: Request) {
         driverId: body.driverId !== undefined ? body.driverId || null : undefined,
         truckId: body.truckId !== undefined ? body.truckId || null : undefined,
         avatarUrl: body.avatarUrl !== undefined ? body.avatarUrl || null : undefined,
-        canChangeTruck: body.canChangeTruck !== undefined ? body.canChangeTruck : undefined,
+        canChangeTruck: fixedCanChange,
       },
     });
+
+    if (body.role === 'DRIVER' && body.driverId && body.truckId !== undefined) {
+      await prisma.driver
+        .update({
+          where: { id: body.driverId },
+          data: { truckId: body.truckId || null },
+        })
+        .catch(() => {});
+    }
 
     return NextResponse.json(
       serialize({

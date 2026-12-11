@@ -217,6 +217,7 @@ model Truck {
   currentTrailer   Trailer? @relation("CurrentTrailer", fields: [currentTrailerId], references: [id])
   couplings        CouplingHistory[]
   installments     VehicleInstallment[]
+  fixedDrivers     Driver[] @relation("DriverFixedTruck")
 
   @@map("trucks")
 }
@@ -239,6 +240,9 @@ model Driver {
   status       DriverStatus @default(ATIVO)
   // % de comissão padrão do motorista (sugestão ao agendar cargas)
   commissionPercent Decimal? @default(10) @map("commission_percent") @db.Decimal(5, 2)
+  // Caminhão fixo do motorista (alterável somente pelo Admin)
+  truckId           String?  @map("truck_id") @db.Uuid
+  fixedTruck        Truck?   @relation("DriverFixedTruck", fields: [truckId], references: [id], onDelete: SetNull)
 
   fuelLogs       FuelLog[]
   trips          FreightTrip[]
@@ -990,7 +994,7 @@ enum UserRole {
 
 model UserProfile {
   avatarUrl String?  @map("avatar_url")
-  canChangeTruck Boolean @default(true) @map("can_change_truck")
+  canChangeTruck Boolean @default(false) @map("can_change_truck")
   id        String   @id @db.Uuid
   email     String   @unique
   name      String
@@ -1155,4 +1159,12 @@ model VehicleInstallment {
 
   @@index([dueDate, status])
   @@map("vehicle_installments")
+}
+
+model AppSetting {
+  key       String   @id
+  value     String
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  @@map("app_settings")
 }

@@ -97,29 +97,38 @@ export async function requireDriver(): Promise<Guard<UserProfile & { driverId: s
 
 /**
  * Caminhões que o motorista pode utilizar:
- * Todos os caminhões ativos da frota + caminhão preferido do perfil + caminhões em viagem.
+ * - Se for ADMIN: todos os caminhões.
+ * - Se for DRIVER e possuir caminhão fixo vinculado pelo Admin (driver.truckId ou profile.truckId):
+ *   apenas o caminhão fixo dele (+ viagem ativa se o Admin tiver lançado).
  */
-export async function allowedTruckIds(profile: { role?: string; driverId: string; truckId: string | null }) {
+export async function allowedTruckIds(profile: {
+  role?: string;
+  driverId: string;
+  truckId: string | null;
+  canChangeTruck?: boolean;
+}) {
   if (profile.role === 'ADMIN') {
     const all = await prisma.truck.findMany({ select: { id: true }, orderBy: { plate: 'asc' } });
     return all.map((t) => t.id);
   }
-  const [activeTrucks, trips] = await Promise.all([
-    prisma.truck.findMany({
-      where: { status: { in: ['ATIVO', 'MANUTENCAO'] } },
-      select: { id: true },
-      orderBy: { plate: 'asc' },
-    }),
+
+  const [driverRecord, trips] = await Promise.all([
+    prisma.driver.findUnique({ where: { id: profile.driverId }, select: { truckId: true } }),
     prisma.freightTrip.findMany({
       where: { driverId: profile.driverId, status: { in: ['PLANEJADO', 'EM_VIAGEM'] } },
       select: { truckId: true },
     }),
   ]);
-  return Array.from(
-    new Set([
-      ...(profile.truckId ? [profile.truckId] : []),
-      ...trips.map((t) => t.truckId),
-      ...activeTrucks.map((t) => t.id),
-    ])
-  );
+
+  const fixedTruckId = driverRecord?.truckId ?? profile.truckId ?? null;
+  if (fixedTruckId) {
+    return Array.from(new Set([fixedTruckId, ...trips.map((t) => t.truckId)]));
+  }
+
+  const activeTrucks = await prisma.truck.findMany({
+    where: { status: { in: ['ATIVO', 'MANUTENCAO'] } },
+    select: { id: true },
+    orderBy: { plate: 'asc' },
+  });
+  return Array.from(new Set([...trips.map((t) => t.truckId), ...activeTrucks.map((t) => t.id)]));
 }

@@ -112,21 +112,13 @@ export async function POST(req: Request) {
       },
     });
 
-    // Atualiza o hodômetro do caminhão e memoriza como último caminhão usado pelo motorista
-    await Promise.all([
-      body.draft
-        ? Promise.resolve()
-        : prisma.truck.updateMany({
-            where: { id: body.truckId, currentOdometer: { lt: body.odometer } },
-            data: { currentOdometer: body.odometer },
-          }),
-      prisma.userProfile
-        .update({
-          where: { id: profile.id },
-          data: { truckId: body.truckId },
-        })
-        .catch(() => {}),
-    ]);
+    // Atualiza o hodômetro do caminhão (sem alterar o caminhão fixo do motorista)
+    if (!body.draft) {
+      await prisma.truck.updateMany({
+        where: { id: body.truckId, currentOdometer: { lt: body.odometer } },
+        data: { currentOdometer: body.odometer },
+      });
+    }
 
     return NextResponse.json(serialize(row), { status: 201 });
   } catch (e) {

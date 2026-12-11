@@ -152,7 +152,7 @@ interface Ctx {
   recentFuelLogs?: DriverFuelItem[];
 }
 
-const CTX_CACHE_KEY = 'vsm.driver.ctx.v5';
+const CTX_CACHE_KEY = 'vsm.driver.ctx.v6';
 const PREF_TRUCK_KEY = 'vsm.driver.preferredTruckId.v2';
 const SEEN_SCHEDULES_KEY = 'vsm.driver.seenSchedules.v1';
 
@@ -252,14 +252,22 @@ export default function DriverPage() {
   const applySmartTruckSelection = useCallback((data: Ctx) => {
     if (!data.trucks || data.trucks.length === 0) return;
     try {
+      const fixedId =
+        data.preferredTruckId && data.trucks.some((t) => t.id === data.preferredTruckId)
+          ? data.preferredTruckId
+          : null;
+
+      // Se o motorista não pode trocar de caminhão (caminhão fixo definido pelo Admin), força sempre o caminhão fixo
+      if (!data.canChangeTruck && fixedId) {
+        localStorage.setItem(PREF_TRUCK_KEY, fixedId);
+        setSelectedTruckId(fixedId);
+        return;
+      }
+
       const savedLocal = localStorage.getItem(PREF_TRUCK_KEY);
       const validSaved =
         savedLocal && data.trucks.some((t) => t.id === savedLocal) ? savedLocal : null;
-      const bestId =
-        validSaved ||
-        (data.preferredTruckId && data.trucks.some((t) => t.id === data.preferredTruckId)
-          ? data.preferredTruckId
-          : data.trucks[0].id);
+      const bestId = validSaved || fixedId || data.trucks[0].id;
       setSelectedTruckId((curr) =>
         curr && data.trucks.some((t) => t.id === curr) ? curr : bestId
       );
@@ -1930,7 +1938,20 @@ function FuelForm({
       fd.append('file', f);
       const res = await fetch('/api/ocr-fuel', { method: 'POST', body: fd });
       if (!res.ok) return;
-      const d = await res.json();
+      let d = await res.json();
+      if (d.needsLocalOcr) {
+        const Tesseract = (await import('tesseract.js')).default;
+        const ocr = await Tesseract.recognize(f, 'por');
+        const rawText = ocr?.data?.text ?? '';
+        if (rawText.trim()) {
+          const parsedRes = await fetch('/api/ocr-fuel', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ rawOcrText: rawText }),
+          });
+          if (parsedRes.ok) d = await parsedRes.json();
+        }
+      }
       if (d.liters && Number(d.liters) > 0) setOcrLiters(Number(d.liters));
       if (d.totalAmount && Number(d.totalAmount) > 0 && !totalAmount) {
         setTotalAmount(String(Number(d.totalAmount)));

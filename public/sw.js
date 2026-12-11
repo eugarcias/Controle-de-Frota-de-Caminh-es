@@ -1,6 +1,6 @@
 // Service worker completo para funcionamento offline do PWA (Painel Admin e App do Motorista)
-const SHELL_CACHE = 'vsm-frota-shell-v6';
-const DATA_CACHE = 'vsm-frota-data-v6';
+const SHELL_CACHE = 'vsm-frota-shell-v7';
+const DATA_CACHE = 'vsm-frota-data-v7';
 
 const SHELL_URLS = [
   '/',

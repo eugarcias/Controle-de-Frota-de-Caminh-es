@@ -32,6 +32,7 @@ export const DriverSchema = z.object({
   phone: z.string().min(8),
   status: z.enum(['ATIVO', 'INATIVO', 'FERIAS']).default('ATIVO'),
   commissionPercent: z.number().min(0).max(100).optional().nullable(),
+  truckId: z.string().uuid().optional().nullable(),
 });
 
 export const CustomerSchema = z.object({

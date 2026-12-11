@@ -84,12 +84,13 @@ export default function Home() {
     () =>
       computeDashboardMetrics({
         trucks: data.trucks,
+        drivers: data.drivers,
         fuelLogs: data.fuelLogs,
         maintenanceLogs: data.maintenanceLogs,
         trips: data.trips.filter((t) => t.status !== 'CANCELADO'),
         travelExpenses: data.travelExpenses,
       }),
-    [data.trucks, data.fuelLogs, data.maintenanceLogs, data.trips, data.travelExpenses]
+    [data.trucks, data.drivers, data.fuelLogs, data.maintenanceLogs, data.trips, data.travelExpenses]
   );
 
   const rawLastPrice = metrics.dieselPriceTrend.at(-1)?.price ?? 6.2;
@@ -249,6 +250,7 @@ export default function Home() {
                 travelExpenses={data.travelExpenses}
                 schedules={data.schedules}
                 onOpenQuickEntry={() => setActiveTab('quick-entry')}
+                onOpenCommissions={() => setActiveTab('production')}
                 onAddExpense={async (e) => {
                   const saved = await addItem('travelExpenses', e);
                   if (saved) await reload();

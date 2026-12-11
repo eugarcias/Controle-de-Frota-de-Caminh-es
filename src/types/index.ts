@@ -37,6 +37,8 @@ export interface Driver {
   status: DriverStatus;
   /** % padrão de comissão do motorista */
   commissionPercent?: number | null;
+  /** Caminhão fixo vinculado ao motorista (somente Admin pode alterar) */
+  truckId?: string | null;
 }
 
 export interface FuelLog {
@@ -231,6 +233,7 @@ export interface MonthlyFuelPerformance {
 export interface DashboardMetrics {
   totalRevenue: number;
   totalExpenses: number;
+  totalCommissions: number;
   netProfit: number;
   profitMarginPercent: number;
   fleetAverageKmL: number;
@@ -248,6 +251,7 @@ export interface DashboardMetrics {
     totalExpenses: number;
     fuelCost: number;
     maintenanceCost: number;
+    commissionCost: number;
     averageKmL: number;
     monthlyAvgKmL: number;
     fuelCpk: number;

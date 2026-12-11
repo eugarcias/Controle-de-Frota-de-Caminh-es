@@ -262,11 +262,13 @@ function DriverForm({
   const [cnhCategory, setCnhCategory] = useState(initial?.cnhCategory || 'E');
   const [status, setStatus] = useState<DriverStatus>(initial?.status ?? 'ATIVO');
 
-  // Campos de acesso ao App do Motorista
+  // Campos de acesso ao App do Motorista e Caminhão Fixo (somente Admin altera)
   const [login, setLogin] = useState(existingAccount?.loginDisplay ?? '');
   const [password, setPassword] = useState('');
   const [showPass, setShowPass] = useState(false);
-  const [truckId, setTruckId] = useState<string>(existingAccount?.truckId ?? trucks[0]?.id ?? '');
+  const [truckId, setTruckId] = useState<string>(
+    initial?.truckId ?? existingAccount?.truckId ?? trucks[0]?.id ?? ''
+  );
 
   const [error, setError] = useState('');
   const [saving, setSaving] = useState(false);
@@ -310,6 +312,7 @@ function DriverForm({
           cnhCategory,
           phone: phone.trim() || 'Não informado',
           status,
+          truckId: truckId || null,
         },
         login.trim()
           ? {
@@ -391,14 +394,34 @@ function DriverForm({
         </Field>
       </div>
 
-      {/* Bloco Simples de Acesso ao Aplicativo e Caminhão Preferido */}
-      <div className="rounded-2xl bg-slate-50 border border-slate-200 p-4 space-y-3">
-        <div className="flex items-center gap-2 text-slate-900 font-bold text-sm">
-          <KeyRound className="w-4 h-4 text-slate-700" />
-          <span>Acesso do Motorista no Celular &amp; Caminhão Preferido</span>
+      {/* Bloco Simples de Acesso ao Aplicativo e Caminhão Fixo */}
+      <div className="rounded-2xl bg-slate-50 dark:bg-[#0b111a] border border-slate-200 dark:border-slate-800 p-4 space-y-3">
+        <div className="flex items-center justify-between gap-2 text-slate-900 dark:text-white font-bold text-sm">
+          <div className="flex items-center gap-2">
+            <KeyRound className="w-4 h-4 text-emerald-500" />
+            <span>Caminhão Fixo &amp; Acesso do Motorista no Celular</span>
+          </div>
+          <span className="text-[10px] font-extrabold uppercase px-2 py-0.5 rounded bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 border border-emerald-500/30">
+            Somente Admin altera o caminhão
+          </span>
         </div>
 
         <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+          <Field label="Caminhão Fixo do Motorista 🔒">
+            <select
+              className={inputCls}
+              value={truckId}
+              onChange={(e) => setTruckId(e.target.value)}
+            >
+              <option value="">Sem caminhão fixado</option>
+              {trucks.map((t) => (
+                <option key={t.id} value={t.id}>
+                  {t.plate} — {t.model}
+                </option>
+              ))}
+            </select>
+          </Field>
+
           <Field label="Usuário de Login">
             <input
               className={inputCls}
@@ -426,26 +449,11 @@ function DriverForm({
               <button
                 type="button"
                 onClick={() => setShowPass((s) => !s)}
-                className="absolute right-2 top-1/2 -translate-y-1/2 px-2 py-1 text-xs font-bold text-slate-600 hover:text-slate-900"
+                className="absolute right-2 top-1/2 -translate-y-1/2 px-2 py-1 text-xs font-bold text-slate-600 dark:text-slate-300 hover:text-slate-900"
               >
                 {showPass ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
               </button>
             </div>
-          </Field>
-
-          <Field label="Caminhão Principal / Preferido ⭐">
-            <select
-              className={inputCls}
-              value={truckId}
-              onChange={(e) => setTruckId(e.target.value)}
-            >
-              <option value="">Sem caminhão fixo</option>
-              {trucks.map((t) => (
-                <option key={t.id} value={t.id}>
-                  {t.plate} — {t.model}
-                </option>
-              ))}
-            </select>
           </Field>
         </div>
       </div>
@@ -661,10 +669,7 @@ function UserAccessModal({
     initialUser?.driverId ?? presetDriver?.id ?? drivers[0]?.id ?? ''
   );
   const [truckId, setTruckId] = useState<string>(
-    initialUser?.truckId ?? trucks[0]?.id ?? ''
-  );
-  const [canChangeTruck, setCanChangeTruck] = useState<boolean>(
-    initialUser?.canChangeTruck ?? true
+    initialUser?.truckId ?? presetDriver?.truckId ?? trucks[0]?.id ?? ''
   );
   const [error, setError] = useState('');
   const [saving, setSaving] = useState(false);
@@ -691,7 +696,7 @@ function UserAccessModal({
           role,
           driverId: role === 'DRIVER' ? driverId || null : null,
           truckId: role === 'DRIVER' ? truckId || null : null,
-          canChangeTruck: role === 'DRIVER' ? canChangeTruck : true,
+          canChangeTruck: role === 'ADMIN',
         }),
       });
       const data = await res.json().catch(() => ({}));
@@ -780,13 +785,13 @@ function UserAccessModal({
                 </select>
               </Field>
 
-              <Field label="Caminhão Preferido / Principal ⭐">
+              <Field label="Caminhão Fixo do Motorista 🔒">
                 <select
                   className={inputCls}
                   value={truckId}
                   onChange={(e) => setTruckId(e.target.value)}
                 >
-                  <option value="">Automático (último utilizado)</option>
+                  <option value="">Sem caminhão fixado</option>
                   {trucks.map((t) => (
                     <option key={t.id} value={t.id}>
                       {t.plate} — {t.model}
@@ -795,24 +800,11 @@ function UserAccessModal({
                 </select>
               </Field>
 
-              <div className="sm:col-span-2 p-3 rounded-xl bg-slate-50 dark:bg-zinc-800/60 border border-slate-200 dark:border-zinc-700 flex items-center justify-between gap-3">
-                <div className="space-y-0.5">
-                  <p className="text-xs font-bold text-slate-900 dark:text-zinc-100">
-                    Permitir troca de caminhão no app
-                  </p>
-                  <p className="text-[11px] text-slate-500 dark:text-zinc-400">
-                    Se desmarcado, o motorista só poderá operar o caminhão designado pela administração.
-                  </p>
-                </div>
-                <label className="relative inline-flex items-center cursor-pointer shrink-0">
-                  <input
-                    type="checkbox"
-                    className="sr-only peer"
-                    checked={canChangeTruck}
-                    onChange={(e) => setCanChangeTruck(e.target.checked)}
-                  />
-                  <div className="w-11 h-6 bg-slate-300 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-emerald-600"></div>
-                </label>
+              <div className="sm:col-span-2 p-3 rounded-xl bg-emerald-500/10 border border-emerald-500/30 flex items-center gap-2.5 text-xs">
+                <ShieldCheck className="w-4 h-4 text-emerald-500 shrink-0" />
+                <span className="font-bold text-slate-800 dark:text-slate-200">
+                  Caminhão fixado no cadastro: somente o administrador pode alterar o caminhão vinculado ao motorista.
+                </span>
               </div>
             </>
           )}
@@ -1103,7 +1095,7 @@ export const RegistrationsView: React.FC<Props> = (p) => {
           ) : (
             p.drivers.map((d) => {
               const acc = accounts.find((a) => a.driverId === d.id);
-              const prefTruck = getTruckLabel(acc?.truckId);
+              const prefTruck = getTruckLabel(d.truckId ?? acc?.truckId);
               return (
                 <Row
                   key={d.id}
@@ -1148,13 +1140,13 @@ export const RegistrationsView: React.FC<Props> = (p) => {
                       ) : null}
                     </>,
                     prefTruck ? (
-                      <span className="text-emerald-700 font-semibold flex items-center gap-1">
-                        <Star className="w-3.5 h-3.5 fill-amber-400 text-amber-500" />
-                        Caminhão preferido: {prefTruck}
+                      <span className="text-emerald-700 dark:text-emerald-400 font-bold flex items-center gap-1">
+                        <ShieldCheck className="w-3.5 h-3.5 text-emerald-500" />
+                        Caminhão Fixo: {prefTruck} (somente Admin altera)
                       </span>
                     ) : (
-                      <span className="text-slate-400">
-                        Caminhão selecionado automaticamente pelo último uso
+                      <span className="text-amber-600 dark:text-amber-400 font-semibold">
+                        Sem caminhão fixo definido — clique em Editar para vincular
                       </span>
                     ),
                   ]}
@@ -1407,8 +1399,8 @@ export const RegistrationsView: React.FC<Props> = (p) => {
                     const errData = await res.json().catch(() => ({}));
                     throw new Error(errData?.error || 'Erro ao salvar login do motorista.');
                   }
-                  await loadAccounts();
                 }
+                await loadAccounts();
 
                 showSuccess(
                   editingDriver

@@ -17,6 +17,7 @@ import {
 import { Combobox } from '@/components/ui/combobox';
 import { DESTINATION_STATES, splitDestination } from '@/lib/geo';
 import { useCargoTypes } from '@/lib/cargoTypes';
+import { useCityCatalog } from '@/lib/cityCatalog';
 
 interface Props {
   schedules: CargoSchedule[];
@@ -83,6 +84,17 @@ export const CargoScheduleView: React.FC<Props> = ({
 }) => {
   const existingCargos = useMemo(() => schedules.map((s) => s.cargoDescription), [schedules]);
   const { cargoOptions, addCargoItem } = useCargoTypes(existingCargos);
+  const existingOrigins = useMemo(() => schedules.map((s) => s.origin), [schedules]);
+  const existingDestCities = useMemo(
+    () => schedules.map((s) => splitDestination(s.destination)?.city ?? s.destination),
+    [schedules]
+  );
+  const { cityOptions, defaultOrigin, defaultDestination, addCity, rememberRoute } = useCityCatalog(
+    existingOrigins,
+    existingDestCities
+  );
+  const [quickCityTarget, setQuickCityTarget] = useState<'origin' | 'destinationCity' | null>(null);
+  const [quickCityText, setQuickCityText] = useState('');
   const [quickCargoOpen, setQuickCargoOpen] = useState(false);
   const [quickCargoText, setQuickCargoText] = useState('');
 
@@ -156,8 +168,14 @@ export const CargoScheduleView: React.FC<Props> = ({
   const openModal = () => {
     setEditingId(null);
     setQuickCargoOpen(false);
+    setQuickCityTarget(null);
+    const firstDriver = drivers[0];
     setForm({
       ...emptyForm,
+      driverId: firstDriver?.id ?? '',
+      truckId: firstDriver?.truckId ?? trucks[0]?.id ?? '',
+      origin: defaultOrigin,
+      destinationCity: defaultDestination,
       cargoDescription: cargoOptions[0]?.value ?? 'Cerveja',
       pickupDate: new Date().toISOString().slice(0, 10),
     });
@@ -256,6 +274,7 @@ export const CargoScheduleView: React.FC<Props> = ({
       const destState = (form.destinationState || 'RS').trim().toUpperCase();
       const fullDestination = destCity.includes(' - ') ? destCity : `${destCity} - ${destState}`;
       addCargoItem(form.cargoDescription.trim());
+      rememberRoute(form.origin.trim(), destCity);
 
       const pickupIso = `${form.pickupDate}T${form.pickupTime || '07:00'}:00.000Z`;
       const deliveryIso = form.deliveryDate ? `${form.deliveryDate}T12:00:00.000Z` : null;
@@ -559,7 +578,19 @@ export const CargoScheduleView: React.FC<Props> = ({
 
             <div className="grid grid-cols-1 sm:grid-cols-4 gap-3">
               <Field label="Caminhão (opcional)">
-                <select className={inputCls} value={form.truckId} onChange={set('truckId')}>
+                <select
+                  className={inputCls}
+                  value={form.truckId}
+                  onChange={(e) => {
+                    const tid = e.target.value;
+                    const fixedDrv = drivers.find((d) => d.truckId === tid);
+                    setForm((f) => ({
+                      ...f,
+                      truckId: tid,
+                      driverId: fixedDrv ? fixedDrv.id : f.driverId,
+                    }));
+                  }}
+                >
                   <option value="">A definir</option>
                   {trucks.map((t) => (
                     <option key={t.id} value={t.id}>
@@ -570,10 +601,22 @@ export const CargoScheduleView: React.FC<Props> = ({
               </Field>
               <Field
                 label="Motorista"
-                hint="Apenas este motorista verá no app."
+                hint="Apenas este motorista verá no app (já seleciona o caminhão fixo dele)."
                 className="sm:col-span-2"
               >
-                <select className={inputCls} value={form.driverId} onChange={set('driverId')}>
+                <select
+                  className={inputCls}
+                  value={form.driverId}
+                  onChange={(e) => {
+                    const did = e.target.value;
+                    const drv = drivers.find((d) => d.id === did);
+                    setForm((f) => ({
+                      ...f,
+                      driverId: did,
+                      truckId: drv?.truckId ? drv.truckId : f.truckId,
+                    }));
+                  }}
+                >
                   <option value="">A definir (oculto p/ motoristas)</option>
                   {drivers.map((d) => (
                     <option key={d.id} value={d.id}>
@@ -586,10 +629,42 @@ export const CargoScheduleView: React.FC<Props> = ({
                 <input required type="number" inputMode="numeric" min="1" className={inputCls} value={form.distanceKm} onChange={set('distanceKm')} />
               </Field>
               <Field label="Origem *">
-                <input required className={inputCls} value={form.origin} onChange={set('origin')} placeholder="Cidade de origem" />
+                <Combobox
+                  options={cityOptions}
+                  value={form.origin}
+                  onChange={(val) => setForm((f) => ({ ...f, origin: val }))}
+                  placeholder="Cidade de origem..."
+                  searchPlaceholder="Buscar ou digitar nova cidade..."
+                  createLabel="+ Incluir cidade na hora"
+                  onCreate={(search) => {
+                    if (search.trim()) {
+                      const added = addCity(search);
+                      if (added) setForm((f) => ({ ...f, origin: added }));
+                    } else {
+                      setQuickCityText('');
+                      setQuickCityTarget('origin');
+                    }
+                  }}
+                />
               </Field>
               <Field label="Cidade de Destino / Descarga *" className="sm:col-span-2">
-                <input required className={inputCls} value={form.destinationCity} onChange={set('destinationCity')} placeholder="Cidade de descarga" />
+                <Combobox
+                  options={cityOptions}
+                  value={form.destinationCity}
+                  onChange={(val) => setForm((f) => ({ ...f, destinationCity: val }))}
+                  placeholder="Cidade de descarga..."
+                  searchPlaceholder="Buscar ou digitar nova cidade..."
+                  createLabel="+ Incluir cidade na hora"
+                  onCreate={(search) => {
+                    if (search.trim()) {
+                      const added = addCity(search);
+                      if (added) setForm((f) => ({ ...f, destinationCity: added }));
+                    } else {
+                      setQuickCityText('');
+                      setQuickCityTarget('destinationCity');
+                    }
+                  }}
+                />
               </Field>
               <Field label="UF de Destino *">
                 <select required className={inputCls} value={form.destinationState} onChange={set('destinationState')}>
@@ -600,6 +675,47 @@ export const CargoScheduleView: React.FC<Props> = ({
                   ))}
                 </select>
               </Field>
+              {quickCityTarget && (
+                <div className="sm:col-span-4 flex items-center gap-2 p-2.5 rounded-xl bg-emerald-500/10 border border-emerald-500/30">
+                  <input
+                    autoFocus
+                    className={`${inputCls} flex-1`}
+                    value={quickCityText}
+                    onChange={(e) => setQuickCityText(e.target.value)}
+                    placeholder={`Digite o nome da nova cidade (${quickCityTarget === 'origin' ? 'Origem' : 'Destino'})`}
+                    onKeyDown={(e) => {
+                      if (e.key === 'Enter') {
+                        e.preventDefault();
+                        const added = addCity(quickCityText);
+                        if (added) {
+                          setForm((f) => ({ ...f, [quickCityTarget]: added }));
+                          setQuickCityTarget(null);
+                        }
+                      }
+                    }}
+                  />
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const added = addCity(quickCityText);
+                      if (added) {
+                        setForm((f) => ({ ...f, [quickCityTarget]: added }));
+                        setQuickCityTarget(null);
+                      }
+                    }}
+                    className="px-3.5 py-2 rounded-xl bg-emerald-500 text-slate-950 text-xs font-extrabold shrink-0"
+                  >
+                    Cadastrar Cidade
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setQuickCityTarget(null)}
+                    className="p-2 text-slate-400 hover:text-white"
+                  >
+                    <X className="w-4 h-4" />
+                  </button>
+                </div>
+              )}
               <Field
                 label="Selecionar Carga *"
                 hint="Escolha da lista ou clique em '+ Incluir na hora'"

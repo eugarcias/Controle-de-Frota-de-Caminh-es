@@ -18,7 +18,7 @@ export async function GET() {
     await Promise.all([
       prisma.driver.findUnique({
         where: { id: profile.driverId },
-        select: { id: true, name: true, cnhExpiry: true, commissionPercent: true, avatarUrl: true },
+        select: { id: true, name: true, cnhExpiry: true, commissionPercent: true, avatarUrl: true, truckId: true },
       }),
       prisma.truck.findMany({
         where: { id: { in: truckIds } },
@@ -170,10 +170,12 @@ export async function GET() {
   const mostUsedTruckId =
     Array.from(usageMap.entries()).sort((a, b) => b[1] - a[1])[0]?.[0] ?? null;
 
-  // Prioridade: 1) Viagem ativa -> 2) Caminhão fixado no perfil -> 3) Último abastecido -> 4) Mais utilizado
+  const fixedTruckId = driver?.truckId || profile.truckId || null;
+
+  // Prioridade: Caminhão fixado pelo Admin -> Viagem ativa -> Último abastecido -> Mais utilizado
   const preferredTruckId =
+    fixedTruckId ||
     activeTripTruckId ||
-    profile.truckId ||
     lastFuelTruckId ||
     mostUsedTruckId ||
     rawTrucks[0]?.id ||
@@ -208,7 +210,7 @@ export async function GET() {
           }
         : null,
       avatarUrl: profile.avatarUrl || driver?.avatarUrl || null,
-      canChangeTruck: profile.canChangeTruck ?? true,
+      canChangeTruck: profile.role === 'ADMIN',
       preferredTruckId,
       trucks,
       trips: trips.map((t) => ({
@@ -248,9 +250,9 @@ export async function PATCH(req: Request) {
   const guard = await requireDriver();
   if (!guard.ok) return guard.response;
 
-  if (guard.profile.canChangeTruck === false) {
+  if (guard.profile.role !== 'ADMIN') {
     return NextResponse.json(
-      { error: 'Você não tem permissão do administrador para trocar de caminhão.' },
+      { error: 'Somente o administrador pode alterar o caminhão vinculado ao motorista.' },
       { status: 403 }
     );
   }

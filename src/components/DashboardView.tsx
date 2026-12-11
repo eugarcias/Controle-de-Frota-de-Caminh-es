@@ -28,6 +28,7 @@ import {
   Plus,
   ShieldCheck,
   Loader2,
+  Award,
 } from 'lucide-react';
 import {
   ResponsiveContainer,
@@ -56,7 +57,7 @@ import {
   ExpenseCategoryType,
   CargoSchedule,
 } from '@/types';
-import { computeDashboardMetrics } from '@/mock-data';
+import { computeDashboardMetrics, resolveTripCommissionValue } from '@/mock-data';
 import { DashboardFilterBar } from '@/components/DashboardFilterBar';
 import {
   DashboardFilters,
@@ -84,6 +85,7 @@ interface DashboardViewProps {
   travelExpenses?: TravelExpenseRecord[];
   schedules?: CargoSchedule[];
   onOpenQuickEntry: () => void;
+  onOpenCommissions?: () => void;
   onAddExpense?: (e: TravelExpenseRecord) => Promise<unknown>;
   onUpdateExpense?: (id: string, patch: Partial<TravelExpenseRecord>) => Promise<unknown>;
   onRemoveExpense?: (id: string) => Promise<boolean>;
@@ -114,6 +116,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
   travelExpenses = [],
   schedules = [],
   onOpenQuickEntry,
+  onOpenCommissions,
   onAddExpense,
   onUpdateExpense,
   onRemoveExpense,
@@ -164,6 +167,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
 
     const metrics = computeDashboardMetrics({
       trucks: targetTrucks,
+      drivers,
       fuelLogs: filteredFuelLogs,
       maintenanceLogs: filteredMaintenanceLogs,
       trips: filteredTrips,
@@ -235,8 +239,13 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
       );
       const lastFuel = fuelLogs.find((f) => f.truckId === truck.id);
 
+      const fixedDriver = drivers.find((d) => d.truckId === truck.id);
       const driverId =
-        activeTrip?.driverId || plannedTrip?.driverId || scheduled?.driverId || lastFuel?.driverId;
+        activeTrip?.driverId ||
+        fixedDriver?.id ||
+        plannedTrip?.driverId ||
+        scheduled?.driverId ||
+        lastFuel?.driverId;
       const driver = drivers.find((d) => d.id === driverId) ?? null;
 
       // Soma das despesas diárias desta viagem ativa
@@ -267,10 +276,14 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
     [filteredTravelExpenses]
   );
 
-  // Custos separados: Diesel, Oficina e Diárias/Despesas de Viagem
+  // Custos separados: Diesel, Comissões, Oficina e Diárias/Despesas de Viagem
   const separatedCosts = useMemo(() => {
     const diesel = filteredFuelLogs.reduce(
       (acc, f) => acc + Number(f.totalAmount || 0) + Number(f.arlaAmount || 0),
+      0
+    );
+    const comissoes = filteredTrips.reduce(
+      (acc, t) => acc + resolveTripCommissionValue(t, drivers),
       0
     );
     const oficina = filteredData.filteredMaintenanceLogs.reduce(
@@ -296,15 +309,14 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
     const dailyOnly = filteredTravelExpenses
       .filter((e) => e.category === 'ALIMENTACAO' || e.category === 'OUTROS')
       .reduce((acc, e) => acc + Number(e.amount || 0), 0);
-    const tollsAndChapa = Math.max(
-      0,
-      diariasTotal - dailyOnly
-    );
+    const tollsAndChapa = Math.max(0, diariasTotal - dailyOnly);
 
-    const total = diesel + oficina + diariasTotal;
+    const total = diesel + comissoes + oficina + diariasTotal;
     return {
       diesel,
       dieselPct: total > 0 ? Math.round((diesel / total) * 100) : 0,
+      comissoes,
+      comissoesPct: total > 0 ? Math.round((comissoes / total) * 100) : 0,
       oficina,
       oficinaPct: total > 0 ? Math.round((oficina / total) * 100) : 0,
       preventivaCount,
@@ -321,7 +333,47 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
     filteredTrips,
     filteredTravelExpenses,
     totalDriverDailyExpenses,
+    drivers,
   ]);
+
+  // Comissionamento consolidado de TODOS os motoristas para exibição na Dashboard
+  const driverCommissionsSummary = useMemo(() => {
+    const visibleDrivers =
+      selectedDriverIds.length > 0
+        ? drivers.filter((d) => selectedDriverIds.includes(d.id))
+        : drivers.filter((d) => d.status !== 'INATIVO');
+
+    return visibleDrivers
+      .map((drv) => {
+        const dTrips = filteredTrips.filter((t) => t.driverId === drv.id);
+        const commission = dTrips.reduce(
+          (acc, t) => acc + resolveTripCommissionValue(t, drivers),
+          0
+        );
+        const grossGenerated = dTrips.reduce(
+          (acc, t) => acc + Number(t.grossFreightValue || 0),
+          0
+        );
+        const km = dTrips.reduce((acc, t) => {
+          const dist =
+            Number(t.distanceKm) ||
+            (t.finalKm && t.initialKm ? Math.max(0, t.finalKm - t.initialKm) : 0);
+          return acc + dist;
+        }, 0);
+        const fixedTruck = drv.truckId
+          ? trucks.find((tr) => tr.id === drv.truckId) ?? null
+          : null;
+        return {
+          driver: drv,
+          fixedTruck,
+          tripsCount: dTrips.length,
+          km,
+          grossGenerated,
+          commission,
+        };
+      })
+      .sort((a, b) => b.commission - a.commission || b.tripsCount - a.tripsCount);
+  }, [drivers, selectedDriverIds, filteredTrips, trucks]);
 
   // Dados dos caminhões para o gráfico e cards
   const truckCardsData = useMemo(() => {
@@ -658,7 +710,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
               {formatBRL(metrics.totalExpenses)}
             </div>
             <div className="text-xs text-slate-600 dark:text-slate-400 font-semibold mt-1.5 flex items-center justify-between">
-              <span>Soma de Diesel, Oficina e Diárias</span>
+              <span>Diesel + Comissões + Oficina + Despesas</span>
               <span className="text-[11px] font-bold text-rose-700 dark:text-rose-300">
                 CPK: R$ {fmtCpk(metrics.fleetCpk)}/km
               </span>
@@ -766,25 +818,25 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
           <div>
             <h2 className="text-base sm:text-lg font-extrabold text-slate-900 dark:text-white">
-              Detalhamento Separado de Custos: Diesel, Oficina e Diárias
+              Detalhamento Separado de Custos: Diesel, Comissões, Oficina e Despesas
             </h2>
             <p className="text-xs text-slate-500 dark:text-slate-400">
-              Visão isolada de cada centro de custo da frota no período filtrado
+              Visão isolada de cada centro de custo da frota (incluindo comissões dos motoristas)
             </p>
           </div>
           <span className="text-xs font-extrabold px-3 py-1.5 rounded-xl bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200 self-start sm:self-auto">
-            Total Despesas: {formatBRL(separatedCosts.total)}
+            Custo Operacional: {formatBRL(separatedCosts.total)}
           </span>
         </div>
 
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+        <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
           {/* Card 1: DIESEL */}
           <div className="rounded-2xl border border-emerald-200 dark:border-emerald-500/30 bg-gradient-to-br from-emerald-50/70 to-white dark:from-emerald-950/30 dark:to-[#0b111a] p-5 flex flex-col justify-between space-y-3">
             <div className="flex items-start justify-between gap-3">
               <div>
                 <span className="inline-flex items-center gap-1.5 text-[11px] font-extrabold uppercase tracking-wider text-emerald-800 dark:text-emerald-300 bg-emerald-100 dark:bg-emerald-500/20 px-2.5 py-0.5 rounded-md">
                   <Fuel className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400" />
-                  1. Gasto com Diesel &amp; Arla
+                  1. Diesel &amp; Arla
                 </span>
                 <div className="text-2xl sm:text-3xl font-extrabold text-slate-900 dark:text-white mt-2 tracking-tight">
                   {formatBRL(separatedCosts.diesel)}
@@ -818,13 +870,55 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
             </div>
           </div>
 
+          {/* Card 2: COMISSÕES DOS MOTORISTAS */}
+          <div className="rounded-2xl border border-purple-200 dark:border-purple-500/30 bg-gradient-to-br from-purple-50/70 to-white dark:from-purple-950/30 dark:to-[#0b111a] p-5 flex flex-col justify-between space-y-3">
+            <div className="flex items-start justify-between gap-3">
+              <div>
+                <span className="inline-flex items-center gap-1.5 text-[11px] font-extrabold uppercase tracking-wider text-purple-900 dark:text-purple-300 bg-purple-100 dark:bg-purple-500/20 px-2.5 py-0.5 rounded-md">
+                  <Award className="w-3.5 h-3.5 text-purple-600 dark:text-purple-400" />
+                  2. Comissões Motoristas
+                </span>
+                <div className="text-2xl sm:text-3xl font-extrabold text-slate-900 dark:text-white mt-2 tracking-tight">
+                  {formatBRL(separatedCosts.comissoes)}
+                </div>
+              </div>
+              <span className="text-xs font-extrabold bg-purple-600 text-white px-2.5 py-1 rounded-lg">
+                {separatedCosts.comissoesPct}%
+              </span>
+            </div>
+
+            <div className="grid grid-cols-2 gap-2 pt-2 border-t border-purple-200/60 dark:border-purple-500/20 text-xs">
+              <div>
+                <span className="text-slate-500 dark:text-slate-400 block">Viagens</span>
+                <strong className="text-slate-900 dark:text-white font-extrabold">
+                  {filteredTrips.length} carga(s)
+                </strong>
+              </div>
+              <div>
+                <span className="text-slate-500 dark:text-slate-400 block">Sobre Faturamento</span>
+                <strong className="text-slate-900 dark:text-white font-extrabold">
+                  {metrics.totalRevenue > 0
+                    ? `${((separatedCosts.comissoes / metrics.totalRevenue) * 100).toFixed(1)}%`
+                    : '0%'}
+                </strong>
+              </div>
+            </div>
+
+            <div className="w-full bg-purple-100 dark:bg-slate-800 h-2 rounded-full overflow-hidden">
+              <div
+                className="bg-purple-500 h-full rounded-full transition-all"
+                style={{ width: `${Math.max(4, separatedCosts.comissoesPct)}%` }}
+              />
+            </div>
+          </div>
+
           {/* Card 2: OFICINA */}
           <div className="rounded-2xl border border-sky-200 dark:border-sky-500/30 bg-gradient-to-br from-sky-50/70 to-white dark:from-sky-950/30 dark:to-[#0b111a] p-5 flex flex-col justify-between space-y-3">
             <div className="flex items-start justify-between gap-3">
               <div>
                 <span className="inline-flex items-center gap-1.5 text-[11px] font-extrabold uppercase tracking-wider text-sky-900 dark:text-sky-300 bg-sky-100 dark:bg-sky-500/20 px-2.5 py-0.5 rounded-md">
                   <Wrench className="w-3.5 h-3.5 text-sky-600 dark:text-sky-400" />
-                  2. Gasto com Oficina
+                  3. Gasto com Oficina
                 </span>
                 <div className="text-2xl sm:text-3xl font-extrabold text-slate-900 dark:text-white mt-2 tracking-tight">
                   {formatBRL(separatedCosts.oficina)}
@@ -864,7 +958,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
               <div>
                 <span className="inline-flex items-center gap-1.5 text-[11px] font-extrabold uppercase tracking-wider text-amber-900 dark:text-amber-300 bg-amber-100 dark:bg-amber-500/20 px-2.5 py-0.5 rounded-md">
                   <Receipt className="w-3.5 h-3.5 text-amber-600 dark:text-amber-400" />
-                  3. Diárias &amp; Despesas Viagem
+                  4. Diárias &amp; Descargas
                 </span>
                 <div className="text-2xl sm:text-3xl font-extrabold text-slate-900 dark:text-white mt-2 tracking-tight">
                   {formatBRL(separatedCosts.diariasTotal)}
@@ -926,6 +1020,121 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
             </div>
           </div>
         </div>
+      </section>
+
+      {/* 4.2 COMISSIONAMENTO DE TODOS OS MOTORISTAS NA DASHBOARD */}
+      <section className="bg-white dark:bg-[#111926] rounded-3xl p-5 sm:p-6 shadow-sm border border-slate-200/90 dark:border-slate-800 space-y-4 transition-colors">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-slate-100 dark:border-slate-800 pb-3.5">
+          <div className="flex items-center gap-2.5">
+            <div className="p-2.5 rounded-xl bg-emerald-500/15 text-emerald-600 dark:text-emerald-400">
+              <Award className="w-5 h-5" />
+            </div>
+            <div>
+              <h2 className="text-base sm:text-lg font-extrabold text-slate-900 dark:text-white">
+                Comissionamento dos Motoristas
+              </h2>
+              <p className="text-xs text-slate-500 dark:text-slate-400">
+                Resumo consolidado de comissões, viagens e caminhão fixo de cada motorista no período filtrado
+              </p>
+            </div>
+          </div>
+          <div className="flex flex-wrap items-center gap-2">
+            <span className="text-xs font-extrabold px-3.5 py-2 rounded-xl bg-emerald-50 dark:bg-emerald-500/15 text-emerald-800 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-500/30">
+              Total Comissões: {formatBRL(separatedCosts.comissoes)}
+            </span>
+            {onOpenCommissions && (
+              <button
+                type="button"
+                onClick={onOpenCommissions}
+                className={secondaryBtn}
+              >
+                <span>Ver Detalhes</span>
+                <ArrowUpRight className="w-4 h-4" />
+              </button>
+            )}
+          </div>
+        </div>
+
+        {driverCommissionsSummary.length === 0 ? (
+          <p className="text-xs text-slate-500 dark:text-slate-400 text-center py-4">
+            Nenhum motorista encontrado para os filtros atuais.
+          </p>
+        ) : (
+          <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-3.5">
+            {driverCommissionsSummary.map(
+              ({ driver, fixedTruck, tripsCount, km, grossGenerated, commission }) => {
+                const sharePct =
+                  separatedCosts.comissoes > 0
+                    ? Math.round((commission / separatedCosts.comissoes) * 100)
+                    : 0;
+                return (
+                  <div
+                    key={driver.id}
+                    className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-[#0b111a]/80 p-4 flex flex-col justify-between gap-3 hover:border-emerald-500/40 transition"
+                  >
+                    <div className="flex items-start justify-between gap-2">
+                      <div className="flex items-center gap-2.5 min-w-0">
+                        <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-emerald-500 to-teal-400 text-slate-950 font-black text-sm flex items-center justify-center shrink-0 overflow-hidden">
+                          {driver.avatarUrl ? (
+                            // eslint-disable-next-line @next/next/no-img-element
+                            <img
+                              src={driver.avatarUrl}
+                              alt={driver.name}
+                              className="w-full h-full object-cover"
+                            />
+                          ) : (
+                            driver.name.slice(0, 1).toUpperCase()
+                          )}
+                        </div>
+                        <div className="min-w-0">
+                          <p className="text-sm font-extrabold text-slate-900 dark:text-white truncate">
+                            {driver.name}
+                          </p>
+                          <p className="text-[11px] font-bold text-emerald-700 dark:text-emerald-400 flex items-center gap-1">
+                            <TruckIcon className="w-3 h-3 shrink-0" />
+                            <span>
+                              {fixedTruck
+                                ? `${fixedTruck.plate} (${fixedTruck.model})`
+                                : 'Sem caminhão fixo'}
+                            </span>
+                          </p>
+                        </div>
+                      </div>
+                      <span className="text-[10px] font-extrabold px-2 py-0.5 rounded-md bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 shrink-0">
+                        {sharePct}%
+                      </span>
+                    </div>
+
+                    <div className="rounded-xl bg-white dark:bg-[#111926] border border-slate-200/80 dark:border-slate-800 p-3 space-y-1.5">
+                      <div className="flex items-center justify-between">
+                        <span className="text-[11px] font-bold uppercase text-slate-500 dark:text-slate-400">
+                          Comissão
+                        </span>
+                        <strong className="text-lg font-black text-emerald-600 dark:text-emerald-400">
+                          {formatBRL(commission)}
+                        </strong>
+                      </div>
+                      <div className="flex items-center justify-between text-[11px] text-slate-600 dark:text-slate-300 pt-1 border-t border-slate-100 dark:border-slate-800">
+                        <span>
+                          <strong>{tripsCount}</strong> carga(s) •{' '}
+                          <strong>{km.toLocaleString('pt-BR')}</strong> km
+                        </span>
+                        <span>Frete: {formatBRL(grossGenerated)}</span>
+                      </div>
+                    </div>
+
+                    <div className="w-full bg-slate-200 dark:bg-slate-800 h-1.5 rounded-full overflow-hidden">
+                      <div
+                        className="bg-gradient-to-r from-emerald-500 to-teal-400 h-full rounded-full transition-all"
+                        style={{ width: `${Math.max(tripsCount > 0 ? 8 : 0, sharePct)}%` }}
+                      />
+                    </div>
+                  </div>
+                );
+              }
+            )}
+          </div>
+        )}
       </section>
 
       {/* Alertas Ativos de Manutenção */}

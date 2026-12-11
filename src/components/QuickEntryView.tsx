@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState, useRef, useEffect } from 'react';
+import React, { useState, useRef, useEffect, useCallback } from 'react';
 import {
   Fuel,
   CheckCircle,
@@ -13,10 +13,12 @@ import {
   FileText,
   X,
   Trash2,
+  KeyRound,
+  ShieldCheck,
 } from 'lucide-react';
 import { Truck, Driver, FuelLog, MonthlyFuelPerformance } from '@/types';
 import { calculateMonthlyFuelPerformance } from '@/lib/calc';
-import { formatBRL, formatDate } from '@/components/ui';
+import { formatBRL, formatDate, Modal, Field, inputCls, primaryBtn, secondaryBtn } from '@/components/ui';
 import { useDieselParams, calcLitersByAvgPrice } from '@/lib/dieselParams';
 
 interface QuickEntryViewProps {
@@ -25,6 +27,13 @@ interface QuickEntryViewProps {
   fuelLogs: FuelLog[];
   onSubmitLog: (newLog: FuelLog) => Promise<unknown>;
   onRemoveLog?: (id: string) => Promise<boolean>;
+}
+
+interface AiConfigStatus {
+  hasGeminiKey: boolean;
+  geminiSource: 'env' | 'database' | 'none';
+  hasOpenAiKey: boolean;
+  activeProvider: 'gemini' | 'openai' | 'local-ocr';
 }
 
 function nowLocalDateTime(): string {
@@ -42,7 +51,11 @@ export const QuickEntryView: React.FC<QuickEntryViewProps> = ({
 }) => {
   const { params: dieselParams } = useDieselParams();
   const [truckId, setTruckId] = useState(trucks[0]?.id || '');
-  const [driverId, setDriverId] = useState(drivers[0]?.id || '');
+  const [driverId, setDriverId] = useState(() => {
+    const firstTruck = trucks[0];
+    const fixed = firstTruck ? drivers.find((d) => d.truckId === firstTruck.id) : null;
+    return fixed?.id || drivers[0]?.id || '';
+  });
   const [odometer, setOdometer] = useState<number>(trucks[0]?.currentOdometer || 0);
   const [liters, setLiters] = useState<number>(100);
   const [totalAmount, setTotalAmount] = useState<number>(610);
@@ -50,12 +63,33 @@ export const QuickEntryView: React.FC<QuickEntryViewProps> = ({
   const [logDateTime, setLogDateTime] = useState<string>(nowLocalDateTime);
   const [submitting, setSubmitting] = useState<boolean>(false);
 
+  // Status da IA & Modal de Chave Gemini
+  const [aiStatus, setAiStatus] = useState<AiConfigStatus | null>(null);
+  const [aiModalOpen, setAiModalOpen] = useState(false);
+  const [apiKeyInput, setApiKeyInput] = useState('');
+  const [savingKey, setSavingKey] = useState(false);
+
+  const loadAiStatus = useCallback(async () => {
+    try {
+      const res = await fetch('/api/admin/ai-config', { cache: 'no-store' });
+      if (res.ok) setAiStatus(await res.json());
+    } catch {
+      /* ignore */
+    }
+  }, []);
+
+  useEffect(() => {
+    void loadAiStatus();
+  }, [loadAiStatus]);
+
   useEffect(() => {
     if (!truckId && trucks[0]) {
       setTruckId(trucks[0].id);
       setOdometer(trucks[0].currentOdometer || 0);
+      const fixed = drivers.find((d) => d.truckId === trucks[0].id);
+      if (fixed) setDriverId(fixed.id);
     }
-  }, [trucks, truckId]);
+  }, [trucks, drivers, truckId]);
 
   useEffect(() => {
     if (!driverId && drivers[0]) {
@@ -65,7 +99,9 @@ export const QuickEntryView: React.FC<QuickEntryViewProps> = ({
 
   // Estados do OCR com IA
   const [ocrLoading, setOcrLoading] = useState<boolean>(false);
+  const [ocrStatusStep, setOcrStatusStep] = useState<string>('Analisando nota fiscal...');
   const [receiptImage, setReceiptImage] = useState<string | null>(null);
+  const [attachedFileName, setAttachedFileName] = useState<string | null>(null);
   const [ocrSuccessMsg, setOcrSuccessMsg] = useState<string | null>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
 
@@ -75,31 +111,111 @@ export const QuickEntryView: React.FC<QuickEntryViewProps> = ({
     monthlyPerf?: MonthlyFuelPerformance;
   } | null>(null);
 
-  // Seleciona caminhão e atualiza hodômetro de referência
+  // Seleciona caminhão -> puxa hodômetro real e já seleciona o motorista fixo dele
   const handleTruckChange = (id: string) => {
     setTruckId(id);
     const selected = trucks.find((t) => t.id === id);
     if (selected) {
-      setOdometer(selected.currentOdometer + 1500);
+      setOdometer(selected.currentOdometer || 0);
+    }
+    const fixedDriver = drivers.find((d) => d.truckId === id);
+    if (fixedDriver) {
+      setDriverId(fixedDriver.id);
+    }
+  };
+
+  // Seleciona motorista -> já seleciona o caminhão fixo dele
+  const handleDriverChange = (id: string) => {
+    setDriverId(id);
+    const drv = drivers.find((d) => d.id === id);
+    if (drv?.truckId) {
+      const trk = trucks.find((t) => t.id === drv.truckId);
+      if (trk) {
+        setTruckId(trk.id);
+        setOdometer(trk.currentOdometer || 0);
+      }
     }
   };
 
   const pricePerLiter = liters > 0 ? Number((totalAmount / liters).toFixed(3)) : 0;
 
-  // Handler de upload e leitura de Nota Fiscal por IA
+  const applyExtractedInvoice = (data: Record<string, any>) => {
+    if (data.gasStationName) setGasStationName(String(data.gasStationName));
+
+    // Se a nota fiscal trouxe a Placa do caminhão, já seleciona o caminhão e o motorista fixo!
+    if (data.plate) {
+      const norm = (s: string) => s.replace(/[^A-Z0-9]/gi, '').toUpperCase();
+      const target = norm(String(data.plate));
+      const matchedTruck = trucks.find((t) => norm(t.plate) === target);
+      if (matchedTruck) {
+        setTruckId(matchedTruck.id);
+        setOdometer(matchedTruck.currentOdometer || 0);
+        const fixedDrv = drivers.find((d) => d.truckId === matchedTruck.id);
+        if (fixedDrv) setDriverId(fixedDrv.id);
+      }
+    }
+
+    const parsedTotal = Number(data.totalAmount) || 0;
+    const parsedLiters = Number(data.liters) || 0;
+    const parsedPrice = Number(data.pricePerLiter) || 0;
+
+    if (parsedTotal > 0) {
+      setTotalAmount(Number(parsedTotal.toFixed(2)));
+    } else if (parsedLiters > 0 && parsedPrice > 0) {
+      setTotalAmount(Number((parsedLiters * parsedPrice).toFixed(2)));
+    }
+
+    if (parsedLiters > 0) {
+      setLiters(Number(parsedLiters.toFixed(2)));
+    } else if (parsedTotal > 0 && dieselParams.avgPricePerLiter > 0) {
+      setLiters(calcLitersByAvgPrice(parsedTotal, dieselParams.avgPricePerLiter));
+    }
+
+    if (data.date) {
+      const dStr = String(data.date);
+      setLogDateTime(dStr.length >= 16 ? dStr.slice(0, 16) : `${dStr.slice(0, 10)}T12:00`);
+    }
+
+    if (data.odometer && Number(data.odometer) > 0) {
+      setOdometer(Number(data.odometer));
+    }
+
+    const providerLabel =
+      data.source === 'xml-nfe'
+        ? 'XML NF-e'
+        : data.source === 'gemini'
+          ? 'Gemini Vision IA'
+          : data.source === 'openai'
+            ? 'OpenAI Vision'
+            : data.source === 'pdf-parser'
+              ? 'Leitor DANFE PDF'
+              : 'OCR Local';
+
+    setOcrSuccessMsg(
+      data.message || `Nota fiscal processada via ${providerLabel}! Confira os campos preenchidos.`
+    );
+  };
+
+  // Handler de upload e leitura real de Nota Fiscal (Foto, PDF DANFE ou XML NF-e)
   const handleFileUpload = async (file: File) => {
     if (!file) return;
 
     setOcrLoading(true);
+    setOcrStatusStep('Lendo dados da nota fiscal...');
     setOcrSuccessMsg(null);
     setFeedback(null);
+    setAttachedFileName(file.name);
 
     try {
-      const reader = new FileReader();
-      reader.onload = (e) => {
-        setReceiptImage(e.target?.result as string);
-      };
-      reader.readAsDataURL(file);
+      if (file.type.startsWith('image/')) {
+        const reader = new FileReader();
+        reader.onload = (e) => {
+          setReceiptImage(e.target?.result as string);
+        };
+        reader.readAsDataURL(file);
+      } else {
+        setReceiptImage(null);
+      }
 
       const formData = new FormData();
       formData.append('file', file);
@@ -110,38 +226,67 @@ export const QuickEntryView: React.FC<QuickEntryViewProps> = ({
       });
 
       if (!res.ok) {
-        throw new Error('Falha ao processar a nota fiscal.');
+        const errJson = await res.json().catch(() => ({}));
+        throw new Error(errJson.error || 'Falha ao processar a nota fiscal.');
       }
 
-      const data = await res.json();
+      let data = await res.json();
 
-      if (data.gasStationName) setGasStationName(data.gasStationName);
-      const parsedLiters = data.liters && Number(data.liters) > 0 ? Number(data.liters) : liters;
-      if (data.liters && Number(data.liters) > 0) setLiters(parsedLiters);
+      // Se nenhuma chave de IA em nuvem estiver configurada e for uma foto, roda OCR real em Português no navegador!
+      if (data.needsLocalOcr && file.type.startsWith('image/')) {
+        setOcrStatusStep('Executando reconhecimento óptico (OCR em Português) na imagem...');
+        const Tesseract = await import('tesseract.js');
+        const ocrResult = await Tesseract.recognize(file, 'por');
+        const extractedText = ocrResult?.data?.text || '';
 
-      if (data.totalAmount && Number(data.totalAmount) > 0) {
-        setTotalAmount(Number(data.totalAmount));
-      } else if (data.pricePerLiter && Number(data.pricePerLiter) > 0) {
-        setTotalAmount(Number((parsedLiters * Number(data.pricePerLiter)).toFixed(2)));
+        const parseRes = await fetch('/api/ocr-fuel', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ rawOcrText: extractedText }),
+        });
+        if (parseRes.ok) {
+          data = await parseRes.json();
+        }
       }
 
-      if (data.date) {
-        const dStr = String(data.date);
-        setLogDateTime(dStr.length >= 16 ? dStr.slice(0, 16) : `${dStr.slice(0, 10)}T12:00`);
+      if (!data.totalAmount && !data.liters) {
+        setFeedback({
+          type: 'error',
+          message:
+            'Não foi possível identificar os valores automaticamente nesta imagem. Dica: ative a chave gratuita Gemini Vision IA no botão "Configurar IA" acima ou envie o PDF/XML da nota!',
+        });
+      } else {
+        applyExtractedInvoice(data);
       }
-      if (data.odometer && Number(data.odometer) > 0) setOdometer(Number(data.odometer));
-
-      setOcrSuccessMsg(
-        data.message ||
-          `Nota fiscal lida com sucesso via IA (${data.source === 'gemini' ? 'Google Gemini' : data.source === 'openai' ? 'OpenAI GPT-4o' : 'Simulação'} - Confiança: ${Math.round((data.confidence || 0.9) * 100)}%)!`
-      );
     } catch (err: any) {
       setFeedback({
         type: 'error',
-        message: err.message || 'Erro ao analisar imagem da nota fiscal.',
+        message: err.message || 'Erro ao analisar o arquivo da nota fiscal.',
       });
     } finally {
       setOcrLoading(false);
+    }
+  };
+
+  const handleSaveGeminiKey = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setSavingKey(true);
+    try {
+      const res = await fetch('/api/admin/ai-config', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ geminiApiKey: apiKeyInput.trim() }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(data.error || 'Não foi possível salvar a chave.');
+      setApiKeyInput('');
+      setAiModalOpen(false);
+      await loadAiStatus();
+      setOcrSuccessMsg('Chave Gemini Vision IA ativada com sucesso! Agora basta anexar fotos ou PDFs de notas fiscais.');
+    } catch (err: any) {
+      alert(err.message || 'Erro ao salvar chave.');
+    } finally {
+      setSavingKey(false);
     }
   };
 
@@ -155,6 +300,9 @@ export const QuickEntryView: React.FC<QuickEntryViewProps> = ({
         ? new Date(logDateTime).toISOString()
         : new Date().toISOString();
 
+      const safePhoto =
+        receiptImage && receiptImage.length < 350_000 ? receiptImage : null;
+
       const payload = {
         truckId,
         driverId,
@@ -167,7 +315,7 @@ export const QuickEntryView: React.FC<QuickEntryViewProps> = ({
         arlaLiters: 0,
         arlaAmount: 0,
         gasStationName: gasStationName.trim() || 'Posto Rodovia',
-        receiptPhotoUrl: receiptImage || null,
+        receiptPhotoUrl: safePhoto,
       };
 
       const newLog: FuelLog = {
@@ -198,6 +346,7 @@ export const QuickEntryView: React.FC<QuickEntryViewProps> = ({
         monthlyPerf,
       });
       setReceiptImage(null);
+      setAttachedFileName(null);
       setOcrSuccessMsg(null);
     } catch (err: any) {
       setFeedback({
@@ -211,7 +360,7 @@ export const QuickEntryView: React.FC<QuickEntryViewProps> = ({
 
   return (
     <div className="max-w-4xl mx-auto space-y-6">
-      {/* Header Mobile-First */}
+      {/* Header */}
       <div className="bg-slate-900 p-6 rounded-2xl text-white shadow-md ring-1 ring-slate-800">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
           <div className="flex items-center gap-3">
@@ -219,43 +368,63 @@ export const QuickEntryView: React.FC<QuickEntryViewProps> = ({
               <Fuel className="w-7 h-7" />
             </div>
             <div>
-              <h2 className="text-xl font-bold">Lançamento de Abastecimento</h2>
-              <p className="text-xs text-slate-400 mt-0.5">
-                Cálculo padronizado por Média Mensal Acumulada • Fotografe o recibo para leitura automática.
+              <h2 className="text-xl font-bold">Lançamento de Abastecimento (IA)</h2>
+              <p className="text-xs text-slate-300 mt-0.5">
+                Envie a Foto do Cupom Fiscal, o PDF (DANFE) ou o XML da NF-e para preenchimento automático real.
               </p>
             </div>
           </div>
-          <span className="self-start sm:self-auto text-[11px] font-bold uppercase tracking-wider text-emerald-400 bg-emerald-950/60 px-2.5 py-1 rounded-full border border-emerald-800">
-            Média Mensal
-          </span>
+          <button
+            type="button"
+            onClick={() => setAiModalOpen(true)}
+            className={`self-start sm:self-auto inline-flex items-center gap-1.5 text-xs font-extrabold px-3 py-2 rounded-xl border transition ${
+              aiStatus?.activeProvider === 'gemini' || aiStatus?.activeProvider === 'openai'
+                ? 'bg-emerald-500/15 text-emerald-300 border-emerald-500/40 hover:bg-emerald-500/25'
+                : 'bg-amber-500/15 text-amber-300 border-amber-500/40 hover:bg-amber-500/25'
+            }`}
+          >
+            {aiStatus?.activeProvider === 'gemini' || aiStatus?.activeProvider === 'openai' ? (
+              <>
+                <ShieldCheck className="w-4 h-4 text-emerald-400" />
+                <span>IA Vision Ativa ({aiStatus.activeProvider === 'gemini' ? 'Gemini' : 'OpenAI'})</span>
+              </>
+            ) : (
+              <>
+                <KeyRound className="w-4 h-4 text-amber-400" />
+                <span>Ativar IA Gemini Vision</span>
+              </>
+            )}
+          </button>
         </div>
       </div>
 
-      {/* Foto do Recibo + Leitura Inteligente (OCR) */}
+      {/* Upload de Nota Fiscal / Cupom + Leitura Inteligente */}
       <div className="bg-white dark:bg-[#111926] p-5 rounded-2xl shadow-sm ring-1 ring-slate-200 dark:ring-slate-800 space-y-3">
-        <div className="flex items-center justify-between">
+        <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="flex items-center gap-2">
             <Sparkles className="w-5 h-5 text-emerald-500" />
             <h3 className="text-sm font-bold text-slate-900 dark:text-white">
-              Foto do Recibo (Leitura Inteligente IA)
+              Leitura Automática de Nota Fiscal / Cupom
             </h3>
           </div>
-          <span className="text-[11px] text-slate-500 dark:text-slate-400">Gemini / GPT-4o</span>
+          <span className="text-[11px] font-semibold text-slate-500 dark:text-slate-400">
+            Aceita Foto (JPG/PNG), PDF (DANFE) e XML (NF-e)
+          </span>
         </div>
 
         <input
           ref={fileInputRef}
           type="file"
-          accept="image/*"
-          capture="environment"
+          accept="image/*,application/pdf,.pdf,text/xml,application/xml,.xml"
           className="hidden"
           onChange={(e) => {
             const f = e.target.files?.[0];
-            if (f) handleFileUpload(f);
+            if (f) void handleFileUpload(f);
+            e.target.value = '';
           }}
         />
 
-        {!receiptImage ? (
+        {!receiptImage && !attachedFileName ? (
           <div
             onClick={() => fileInputRef.current?.click()}
             className="border-2 border-dashed border-slate-300 dark:border-slate-700 hover:border-emerald-500 bg-slate-50/60 dark:bg-[#0b111a]/60 hover:bg-emerald-50/30 dark:hover:bg-emerald-950/20 p-6 rounded-2xl text-center cursor-pointer transition-all flex flex-col items-center justify-center gap-2 group"
@@ -263,11 +432,9 @@ export const QuickEntryView: React.FC<QuickEntryViewProps> = ({
             {ocrLoading ? (
               <div className="py-4 flex flex-col items-center gap-2 text-emerald-600 dark:text-emerald-400">
                 <Loader2 className="w-8 h-8 animate-spin" />
-                <span className="text-sm font-semibold">
-                  Analisando recibo com Inteligência Artificial...
-                </span>
+                <span className="text-sm font-semibold">{ocrStatusStep}</span>
                 <span className="text-xs text-slate-500 dark:text-slate-400">
-                  Extraindo valor total, litros e data/hora
+                  Extraindo posto, litros, valor total, data e placa/KM
                 </span>
               </div>
             ) : (
@@ -275,34 +442,46 @@ export const QuickEntryView: React.FC<QuickEntryViewProps> = ({
                 <div className="p-3 bg-white dark:bg-[#111926] rounded-full shadow-sm text-emerald-500 group-hover:scale-110 transition-transform">
                   <UploadCloud className="w-6 h-6" />
                 </div>
-                <div className="text-sm font-semibold text-slate-800 dark:text-slate-200">
-                  Clique para tirar foto ou anexar o recibo
+                <div className="text-sm font-bold text-slate-800 dark:text-slate-200">
+                  Clique para enviar Foto, PDF da Nota Fiscal ou XML
                 </div>
-                <p className="text-xs text-slate-500 dark:text-slate-400 max-w-sm">
-                  Anexe a foto do cupom fiscal para comprovação e preenchimento automático de Litros e Valor Total.
+                <p className="text-xs text-slate-500 dark:text-slate-400 max-w-md">
+                  Extrai automaticamente Posto, Data, Litros, Valor Total (R$), Placa do Caminhão e Hodômetro.
                 </p>
               </>
             )}
           </div>
         ) : (
           <div className="flex flex-col sm:flex-row items-center justify-between gap-4 p-3 bg-slate-50 dark:bg-[#0b111a] rounded-xl ring-1 ring-slate-200 dark:ring-slate-800">
-            <div className="flex items-center gap-3 w-full sm:w-auto">
-              {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img
-                src={receiptImage}
-                alt="Recibo"
-                className="w-16 h-16 object-cover rounded-lg ring-1 ring-slate-300 dark:ring-slate-700"
-              />
-              <div className="text-xs space-y-0.5">
-                <span className="font-bold text-slate-900 dark:text-white flex items-center gap-1">
-                  <FileText className="w-3.5 h-3.5 text-emerald-500" />
-                  Foto do Recibo Anexada
+            <div className="flex items-center gap-3 w-full sm:w-auto min-w-0">
+              {receiptImage ? (
+                // eslint-disable-next-line @next/next/no-img-element
+                <img
+                  src={receiptImage}
+                  alt="Recibo"
+                  className="w-16 h-16 object-cover rounded-lg ring-1 ring-slate-300 dark:ring-slate-700 shrink-0"
+                />
+              ) : (
+                <div className="w-14 h-14 rounded-lg bg-emerald-500/15 border border-emerald-500/30 flex items-center justify-center text-emerald-500 shrink-0">
+                  <FileText className="w-6 h-6" />
+                </div>
+              )}
+              <div className="text-xs space-y-0.5 min-w-0">
+                <span className="font-bold text-slate-900 dark:text-white flex items-center gap-1.5 truncate">
+                  {ocrLoading ? (
+                    <Loader2 className="w-3.5 h-3.5 text-emerald-500 animate-spin shrink-0" />
+                  ) : (
+                    <FileText className="w-3.5 h-3.5 text-emerald-500 shrink-0" />
+                  )}
+                  <span className="truncate">{attachedFileName || 'Nota Fiscal Anexada'}</span>
                 </span>
-                <span className="text-slate-500 dark:text-slate-400 block">Dados sincronizados com o formulário</span>
+                <span className="text-slate-500 dark:text-slate-400 block">
+                  {ocrLoading ? ocrStatusStep : 'Arquivo processado'}
+                </span>
               </div>
             </div>
 
-            <div className="flex items-center gap-2 w-full sm:w-auto justify-end">
+            <div className="flex items-center gap-2 w-full sm:w-auto justify-end shrink-0">
               <button
                 type="button"
                 onClick={() => fileInputRef.current?.click()}
@@ -310,13 +489,14 @@ export const QuickEntryView: React.FC<QuickEntryViewProps> = ({
                 className="text-xs font-semibold px-3 py-2 bg-white dark:bg-[#111926] text-slate-800 dark:text-slate-200 ring-1 ring-slate-200 dark:ring-slate-700 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 flex items-center gap-1.5"
               >
                 <Camera className="w-3.5 h-3.5" />
-                Trocar Foto
+                Trocar Arquivo
               </button>
               <button
                 type="button"
-                aria-label="Remover foto"
+                aria-label="Remover arquivo"
                 onClick={() => {
                   setReceiptImage(null);
+                  setAttachedFileName(null);
                   setOcrSuccessMsg(null);
                 }}
                 className="p-2 text-slate-400 hover:text-rose-600 rounded-lg"
@@ -328,7 +508,7 @@ export const QuickEntryView: React.FC<QuickEntryViewProps> = ({
         )}
 
         {ocrSuccessMsg && (
-          <div className="flex items-start gap-2 p-3 bg-emerald-50 dark:bg-emerald-950/50 text-emerald-900 dark:text-emerald-200 rounded-xl text-xs">
+          <div className="flex items-start gap-2 p-3 bg-emerald-50 dark:bg-emerald-950/50 text-emerald-900 dark:text-emerald-200 rounded-xl text-xs font-semibold">
             <CheckCircle className="w-4 h-4 text-emerald-500 shrink-0 mt-0.5" />
             <span>{ocrSuccessMsg}</span>
           </div>
@@ -345,9 +525,9 @@ export const QuickEntryView: React.FC<QuickEntryViewProps> = ({
         >
           <div className="flex items-center gap-2 font-bold text-sm">
             {feedback.type === 'success' ? (
-              <CheckCircle className="w-5 h-5 text-emerald-500" />
+              <CheckCircle className="w-5 h-5 text-emerald-500 shrink-0" />
             ) : (
-              <AlertTriangle className="w-5 h-5 text-rose-500" />
+              <AlertTriangle className="w-5 h-5 text-rose-500 shrink-0" />
             )}
             <span>{feedback.message}</span>
           </div>
@@ -379,39 +559,37 @@ export const QuickEntryView: React.FC<QuickEntryViewProps> = ({
         </div>
       )}
 
-      {/* Formulário Simplificado (Sem is_full_tank) */}
+      {/* Formulário de Conferência e Confirmação */}
       <form
         onSubmit={handleSubmit}
         className="bg-white dark:bg-[#111926] p-6 rounded-2xl shadow-sm ring-1 ring-slate-200 dark:ring-slate-800 space-y-4"
       >
-        {/* 1. Caminhão (Placa) */}
-        <div>
-          <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 uppercase mb-1">
-            Caminhão (Placa)
-          </label>
-          <select
-            value={truckId}
-            onChange={(e) => handleTruckChange(e.target.value)}
-            className="w-full text-base font-semibold p-3.5 bg-slate-50 dark:bg-[#0b111a] text-slate-900 dark:text-slate-100 rounded-xl ring-1 ring-slate-200 dark:ring-slate-700 focus:ring-2 focus:ring-emerald-500 focus:outline-none"
-          >
-            {trucks.map((t) => (
-              <option key={t.id} value={t.id}>
-                {t.plate} - {t.model} ({t.currentOdometer.toLocaleString('pt-BR')} km)
-              </option>
-            ))}
-          </select>
-        </div>
-
-        {/* Motorista e 2. Data/Hora */}
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div>
+            <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 uppercase mb-1">
+              Caminhão (Placa)
+            </label>
+            <select
+              value={truckId}
+              onChange={(e) => handleTruckChange(e.target.value)}
+              className="w-full text-sm font-semibold p-3 bg-slate-50 dark:bg-[#0b111a] text-slate-900 dark:text-slate-100 rounded-xl ring-1 ring-slate-200 dark:ring-slate-700 focus:ring-2 focus:ring-emerald-500 focus:outline-none"
+            >
+              {trucks.map((t) => (
+                <option key={t.id} value={t.id}>
+                  {t.plate} - {t.model} ({t.currentOdometer.toLocaleString('pt-BR')} km)
+                </option>
+              ))}
+            </select>
+          </div>
+
           <div>
             <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 uppercase mb-1">
               Motorista
             </label>
             <select
               value={driverId}
-              onChange={(e) => setDriverId(e.target.value)}
-              className="w-full text-sm font-medium p-3 bg-slate-50 dark:bg-[#0b111a] text-slate-900 dark:text-slate-100 rounded-xl ring-1 ring-slate-200 dark:ring-slate-700 focus:ring-2 focus:ring-emerald-500 focus:outline-none"
+              onChange={(e) => handleDriverChange(e.target.value)}
+              className="w-full text-sm font-semibold p-3 bg-slate-50 dark:bg-[#0b111a] text-slate-900 dark:text-slate-100 rounded-xl ring-1 ring-slate-200 dark:ring-slate-700 focus:ring-2 focus:ring-emerald-500 focus:outline-none"
             >
               {drivers.map((d) => (
                 <option key={d.id} value={d.id}>
@@ -420,9 +598,25 @@ export const QuickEntryView: React.FC<QuickEntryViewProps> = ({
               ))}
             </select>
           </div>
+        </div>
+
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
           <div>
             <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 uppercase mb-1">
-              Data / Hora
+              Posto de Combustível
+            </label>
+            <input
+              type="text"
+              value={gasStationName}
+              onChange={(e) => setGasStationName(e.target.value)}
+              className="w-full text-sm font-semibold p-3 bg-slate-50 dark:bg-[#0b111a] text-slate-900 dark:text-slate-100 rounded-xl ring-1 ring-slate-200 dark:ring-slate-700 focus:ring-2 focus:ring-emerald-500 focus:outline-none"
+              placeholder="Nome do posto"
+            />
+          </div>
+
+          <div>
+            <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 uppercase mb-1">
+              Data / Hora da Nota
             </label>
             <input
               type="datetime-local"
@@ -434,7 +628,6 @@ export const QuickEntryView: React.FC<QuickEntryViewProps> = ({
           </div>
         </div>
 
-        {/* 3. Odômetro Atual (km) */}
         <div>
           <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 uppercase mb-1">
             Odômetro Atual (km)
@@ -450,7 +643,6 @@ export const QuickEntryView: React.FC<QuickEntryViewProps> = ({
           />
         </div>
 
-        {/* 4. Valor Total (R$) -> Calcula Litros pela Média do Diesel */}
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
           <div>
             <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 uppercase mb-1">
@@ -476,7 +668,7 @@ export const QuickEntryView: React.FC<QuickEntryViewProps> = ({
           </div>
           <div>
             <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 uppercase mb-1">
-              Litros (dividido p/ R$ {dieselParams.avgPricePerLiter.toFixed(2).replace('.', ',')}/L)
+              Litros (da nota ou dividido p/ R$ {dieselParams.avgPricePerLiter.toFixed(2).replace('.', ',')}/L)
             </label>
             <input
               type="number"
@@ -492,12 +684,11 @@ export const QuickEntryView: React.FC<QuickEntryViewProps> = ({
           </div>
         </div>
 
-        {/* Card de Total e Preço Médio por Litro Derivado */}
         <div className="bg-slate-900 dark:bg-[#0b111a] border border-emerald-500/20 text-white p-4 rounded-xl flex items-center justify-between">
           <div>
             <span className="text-xs text-slate-400 block">Valor Total do Abastecimento</span>
             <span className="text-xs text-slate-400">
-              Preço derivado: R$ {pricePerLiter.toFixed(3).replace('.', ',')} / L
+              Preço por litro: R$ {pricePerLiter.toFixed(3).replace('.', ',')} / L
             </span>
           </div>
           <span className="text-2xl font-bold text-emerald-400">{formatBRL(totalAmount)}</span>
@@ -519,7 +710,7 @@ export const QuickEntryView: React.FC<QuickEntryViewProps> = ({
         </button>
       </form>
 
-      {/* Histórico Recente de Abastecimentos para conferência rápida */}
+      {/* Histórico Recente de Abastecimentos */}
       {fuelLogs.length > 0 && (
         <div className="bg-white dark:bg-[#111926] p-5 rounded-2xl shadow-sm ring-1 ring-slate-200 dark:ring-slate-800 space-y-3">
           <h3 className="text-sm font-bold text-slate-900 dark:text-white">
@@ -569,6 +760,53 @@ export const QuickEntryView: React.FC<QuickEntryViewProps> = ({
             })}
           </div>
         </div>
+      )}
+
+      {/* Modal para Configurar Chave Gemini Vision IA diretamente pelo Painel */}
+      {aiModalOpen && (
+        <Modal
+          size="md"
+          title="Configurar Leitura por IA (Google Gemini Vision)"
+          subtitle="Ative a leitura visual de altíssima precisão para fotos de cupons fiscais e DANFEs escaneados."
+          onClose={() => setAiModalOpen(false)}
+        >
+          <form onSubmit={handleSaveGeminiKey} className="space-y-4">
+            <div className="p-3.5 rounded-xl bg-emerald-500/10 border border-emerald-500/30 text-xs space-y-1.5 text-slate-700 dark:text-slate-200">
+              <p className="font-extrabold text-emerald-700 dark:text-emerald-300">
+                Status atual:{' '}
+                {aiStatus?.hasGeminiKey
+                  ? `Ativa (${aiStatus.geminiSource === 'env' ? 'Variável de Ambiente' : 'Salva no Banco'})`
+                  : 'Usando OCR Local + Leitor XML/PDF'}
+              </p>
+              <p>
+                Com uma chave gratuita do <strong>Google AI Studio (GEMINI_API_KEY)</strong>, a IA lê fotos amassadas, cupons térmicos e PDFs de qualquer posto automaticamente.
+              </p>
+            </div>
+
+            <Field
+              label="Chave da API Google Gemini (AIza...)"
+              hint="Fica salva com segurança somente no banco de dados do servidor."
+            >
+              <input
+                type="password"
+                className={inputCls}
+                value={apiKeyInput}
+                onChange={(e) => setApiKeyInput(e.target.value)}
+                placeholder={aiStatus?.hasGeminiKey ? 'Digite nova chave para substituir (ou deixe vazio p/ remover)' : 'Cole aqui sua chave AIzaSy...'}
+              />
+            </Field>
+
+            <div className="flex justify-end gap-2 pt-2">
+              <button type="button" onClick={() => setAiModalOpen(false)} className={secondaryBtn}>
+                Cancelar
+              </button>
+              <button type="submit" disabled={savingKey} className={primaryBtn}>
+                {savingKey && <Loader2 className="w-4 h-4 animate-spin" />}
+                Salvar Configuração
+              </button>
+            </div>
+          </form>
+        </Modal>
       )}
     </div>
   );
