@@ -142,6 +142,7 @@ export const FreightTripsView: React.FC<FreightTripsViewProps> = ({
   const [form, setForm] = useState(emptyForm);
   const [modalDiesel, setModalDiesel] = useState(emptyDieselForm);
   const [savingModal, setSavingModal] = useState(false);
+  const [modalError, setModalError] = useState<string | null>(null);
 
   // Inclusão rápida de nova carga caso o usuário clique em "+ Incluir na hora" sem ter digitado na busca
   const [quickCargoOpen, setQuickCargoOpen] = useState(false);
@@ -277,6 +278,7 @@ export const FreightTripsView: React.FC<FreightTripsViewProps> = ({
     setDieselOnlyMode(false);
     setQuickCargoOpen(false);
     setQuickCityTarget(null);
+    setModalError(null);
     setModalTab(initialTab);
     const defaultTruck =
       (selectedTruck !== 'ALL' ? trucks.find((t) => t.id === selectedTruck) : null) ?? trucks[0];
@@ -314,6 +316,7 @@ export const FreightTripsView: React.FC<FreightTripsViewProps> = ({
       : new Date().toISOString().slice(0, 10);
     setEditingTripId(null);
     setDieselOnlyMode(true);
+    setModalError(null);
     setModalTab('diesel');
     setModalDiesel({
       truckId: trip.truckId,
@@ -331,6 +334,7 @@ export const FreightTripsView: React.FC<FreightTripsViewProps> = ({
     setEditingTripId(trip.id);
     setDieselOnlyMode(false);
     setQuickCargoOpen(false);
+    setModalError(null);
     setModalTab('frete');
     const parsedDest = splitDestination(trip.destination);
     const rawState = (trip.destinationState || parsedDest?.state || 'RS').toUpperCase();
@@ -523,6 +527,7 @@ export const FreightTripsView: React.FC<FreightTripsViewProps> = ({
     const customer = customers.find((c) => c.id === form.customerId);
     const truck = trucks.find((t) => t.id === form.truckId);
     if (!truck) {
+      setModalError('Selecione o caminhão (placa) da viagem.');
       setModalTab('frete');
       return;
     }
@@ -531,7 +536,13 @@ export const FreightTripsView: React.FC<FreightTripsViewProps> = ({
     const state = form.destinationState.trim().toUpperCase();
     const grossVal = Number(form.grossFreightValue) || 0;
     const unloadingVal = Math.max(0, Number(form.loadingUnloadingCosts) || 0);
-    if (!form.origin.trim() || !city || !state || !form.cargoDescription.trim() || grossVal <= 0) {
+    if (!form.origin.trim() || !city || !state || !form.cargoDescription.trim()) {
+      setModalError('Preencha origem, cidade/UF de destino e a carga transportada.');
+      setModalTab('frete');
+      return;
+    }
+    if (!editingTripId && grossVal <= 0) {
+      setModalError('Informe o valor do frete (R$).');
       setModalTab('frete');
       return;
     }
@@ -546,19 +557,23 @@ export const FreightTripsView: React.FC<FreightTripsViewProps> = ({
         : suggestedCommission > 0
           ? suggestedCommission
           : null;
-    const netVal = Number((grossVal - unloadingVal).toFixed(2));
 
     setSavingModal(true);
+    setModalError(null);
     try {
       addCargoItem(form.cargoDescription.trim());
       rememberRoute(form.origin.trim(), city);
 
       if (editingTripId) {
         const existingTrip = trips.find((t) => t.id === editingTripId);
-        await onUpdate(editingTripId, {
+        const preservedTolls = Number(existingTrip?.tollCosts) || 0;
+        const preservedOther = Number(existingTrip?.otherExpenses) || 0;
+        const netVal = Number((grossVal - preservedTolls - unloadingVal - preservedOther).toFixed(2));
+
+        const updated = await onUpdate(editingTripId, {
           truckId: form.truckId,
           driverId: form.driverId,
-          customerId: customer?.id ?? existingTrip?.customerId ?? '',
+          customerId: customer?.id ?? existingTrip?.customerId ?? null,
           customerName: customer?.name ?? existingTrip?.customerName ?? 'Cliente',
           origin: form.origin.trim(),
           destination: fullDestination,
@@ -572,21 +587,26 @@ export const FreightTripsView: React.FC<FreightTripsViewProps> = ({
           cargoDescription: form.cargoDescription.trim(),
           cargoWeightKg: Number(form.cargoWeightKg) || 0,
           grossFreightValue: grossVal,
-          tollCosts: 0,
+          tollCosts: preservedTolls,
           loadingUnloadingCosts: unloadingVal,
-          otherExpenses: 0,
+          otherExpenses: preservedOther,
           netFreightValue: netVal,
           paymentTerms: form.paymentTerms.trim(),
           driverCommission: commissionVal,
           notes: form.notes.trim(),
           status: form.status || 'EM_VIAGEM',
         });
+        if (!updated) {
+          setModalError('Não foi possível salvar as correções do frete. Confira os dados e tente novamente.');
+          return;
+        }
       } else {
+        const netVal = Number((grossVal - unloadingVal).toFixed(2));
         const trip: FreightTrip = {
           id: newId(),
           truckId: form.truckId,
           driverId: form.driverId,
-          customerId: customer?.id ?? '',
+          customerId: customer?.id ?? null,
           customerName: customer?.name ?? 'Cliente',
           origin: form.origin.trim(),
           destination: fullDestination,
@@ -609,7 +629,11 @@ export const FreightTripsView: React.FC<FreightTripsViewProps> = ({
           notes: form.notes.trim(),
           status: form.status || 'PLANEJADO',
         };
-        await onAdd(trip);
+        const created = await onAdd(trip);
+        if (!created) {
+          setModalError('Não foi possível salvar o frete. Confira os dados e tente novamente.');
+          return;
+        }
       }
 
       if (onAddFuelLog) {
@@ -1511,9 +1535,9 @@ export const FreightTripsView: React.FC<FreightTripsViewProps> = ({
                       </select>
                     </Field>
 
-                    <Field label="Distância (km) *">
+                    <Field label="Distância (km)">
                       <input
-                        required
+                        required={!editingTripId}
                         type="number"
                         min="0"
                         className={inputCls}
@@ -1685,7 +1709,7 @@ export const FreightTripsView: React.FC<FreightTripsViewProps> = ({
                       <input
                         required
                         type="number"
-                        min="0.01"
+                        min={editingTripId ? '0' : '0.01'}
                         step="0.01"
                         className={inputCls}
                         value={form.grossFreightValue}
@@ -1969,6 +1993,15 @@ export const FreightTripsView: React.FC<FreightTripsViewProps> = ({
                     )}
                   </div>
                 )}
+              </div>
+            )}
+
+            {modalError && (
+              <div
+                role="alert"
+                className="rounded-xl border border-rose-300 bg-rose-50 dark:bg-rose-950/50 dark:border-rose-800 px-3.5 py-2.5 text-xs font-bold text-rose-800 dark:text-rose-200"
+              >
+                {modalError}
               </div>
             )}
 

@@ -322,6 +322,8 @@ export default function Home() {
               trucks={data.trucks}
               travelExpenses={data.travelExpenses}
               onUpdateDriver={(id, patch) => updateItem('drivers', id, patch)}
+              onUpdateTrip={(id, patch) => updateItem('trips', id, patch)}
+              onRemoveTrip={(id) => removeItem('trips', id)}
               onUpdateExpense={async (id, patch) => {
                 const saved = await updateItem('travelExpenses', id, patch);
                 if (saved) await reload();
@@ -342,6 +344,8 @@ export default function Home() {
               onAdd={(m) => addItem('maintenanceLogs', m)}
               onUpdate={(id, patch) => updateItem('maintenanceLogs', id, patch)}
               onRemove={(id) => removeItem('maintenanceLogs', id)}
+              onPayablesChanged={reloadAlerts}
+              onGoToPayables={() => setActiveTab('payables')}
             />
           )}
 

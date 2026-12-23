@@ -15,6 +15,7 @@ import {
   CargoScheduleSchema,
   TravelExpenseSchema,
 } from './validations';
+import { addMonths, parseDueDate } from './fleetSets';
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
 interface ResourceConfig {
@@ -205,6 +206,109 @@ export async function listResource(slug: string) {
   }
 }
 
+const PAYMENT_METHOD_LABEL: Record<string, string> = {
+  BOLETO: 'Boleto',
+  PIX: 'Pix',
+  CARTAO_CREDITO: 'Cartão de Crédito',
+};
+
+interface MaintenancePaymentMeta {
+  paymentMethod?: 'BOLETO' | 'PIX' | 'CARTAO_CREDITO';
+  includeInPayables?: boolean;
+  firstDueDate?: string;
+  installmentsCount?: number;
+  alreadyPaid?: boolean;
+  barcodeOrNotes?: string | null;
+}
+
+function extractMaintenancePaymentMeta(data: Record<string, any>): MaintenancePaymentMeta {
+  const meta: MaintenancePaymentMeta = {
+    paymentMethod: data.paymentMethod,
+    includeInPayables: data.includeInPayables,
+    firstDueDate: data.firstDueDate,
+    installmentsCount: data.installmentsCount,
+    alreadyPaid: data.alreadyPaid,
+    barcodeOrNotes: data.barcodeOrNotes,
+  };
+  delete data.paymentMethod;
+  delete data.includeInPayables;
+  delete data.firstDueDate;
+  delete data.installmentsCount;
+  delete data.alreadyPaid;
+  delete data.barcodeOrNotes;
+
+  if (meta.paymentMethod && typeof data.description === 'string') {
+    const cleanDesc = data.description
+      .replace(/^\[(Boleto|Pix|Cartão de Crédito)\]\s*/i, '')
+      .trim();
+    const label = PAYMENT_METHOD_LABEL[meta.paymentMethod] ?? meta.paymentMethod;
+    data.description = `[${label}] ${cleanDesc}`;
+  }
+
+  return meta;
+}
+
+async function createPayablesFromMaintenance(row: any, meta: MaintenancePaymentMeta) {
+  if (!meta.includeInPayables) return;
+  const totalCost = Number(row.totalCost) || 0;
+  if (totalCost <= 0) return;
+
+  const count = Math.max(1, Math.min(60, Number(meta.installmentsCount) || 1));
+  const methodLabel = meta.paymentMethod
+    ? PAYMENT_METHOD_LABEL[meta.paymentMethod] ?? meta.paymentMethod
+    : 'Boleto';
+  const baseDesc = String(row.description || 'Serviço de Oficina')
+    .replace(/^\[(Boleto|Pix|Cartão de Crédito)\]\s*/i, '')
+    .trim();
+
+  const dueStr =
+    meta.firstDueDate ||
+    (row.date instanceof Date ? row.date.toISOString().slice(0, 10) : String(row.date).slice(0, 10));
+  const firstDue = parseDueDate(dueStr);
+  const perInstallment = Number((totalCost / count).toFixed(2));
+  const firstInstallmentExtra = Number((totalCost - perInstallment * count).toFixed(2));
+
+  const isPaidNow =
+    meta.alreadyPaid !== undefined ? Boolean(meta.alreadyPaid) : meta.paymentMethod === 'PIX';
+
+  const startOfToday = new Date();
+  startOfToday.setHours(0, 0, 0, 0);
+
+  const notesParts = [`Forma de pagamento: ${methodLabel}`, `Ref. Manutenção #${String(row.id).slice(0, 8)}`];
+  if (meta.barcodeOrNotes?.trim()) {
+    notesParts.unshift(meta.barcodeOrNotes.trim());
+  }
+  const combinedNotes = notesParts.join(' • ');
+
+  const rows = [];
+  for (let n = 1; n <= count; n++) {
+    const dueDate = addMonths(firstDue, n - 1);
+    const amount = n === 1 ? Number((perInstallment + firstInstallmentExtra).toFixed(2)) : perInstallment;
+    const status = isPaidNow
+      ? ('PAGO' as const)
+      : dueDate < startOfToday
+        ? ('ATRASADO' as const)
+        : ('PENDENTE' as const);
+    rows.push({
+      category: 'Manutenção / Oficina',
+      supplierName: row.supplierName || 'Oficina',
+      assetType: 'TRACTOR' as const,
+      tractorId: row.truckId ?? null,
+      trailerId: null,
+      description: `[${methodLabel}] ${baseDesc}`,
+      installmentNumber: n,
+      totalInstallments: count,
+      amount,
+      dueDate,
+      paidAt: isPaidNow ? new Date() : null,
+      status,
+      barcodeOrNotes: combinedNotes,
+    });
+  }
+
+  await prisma.vehicleInstallment.createMany({ data: rows });
+}
+
 export async function createResource(slug: string, req: Request) {
   const guard = await requireAdmin();
   if (!guard.ok) return guard.response;
@@ -214,6 +318,9 @@ export async function createResource(slug: string, req: Request) {
   try {
     let data: any = cfg.schema.parse(await req.json());
     if (cfg.beforeSave) data = cfg.beforeSave(data);
+
+    const maintPayMeta =
+      slug === 'maintenance-logs' ? extractMaintenancePaymentMeta(data) : null;
 
     // Evita duplicidade apenas em clique duplo imediato (últimos 2 min com mesmos dados)
     if (slug === 'fuel-logs') {
@@ -236,6 +343,9 @@ export async function createResource(slug: string, req: Request) {
     if (slug === 'travel-expenses' && row.tripId) {
       await applyTripExpenseDelta(row.tripId, row.category, Number(row.amount) || 0);
     }
+    if (slug === 'maintenance-logs' && maintPayMeta) {
+      await createPayablesFromMaintenance(row, maintPayMeta);
+    }
     if (cfg.afterCreate) await cfg.afterCreate(row);
     return NextResponse.json(serialize(row), { status: 201 });
   } catch (e) {
@@ -257,6 +367,10 @@ export async function updateResource(slug: string, id: string, req: Request) {
 
     let data: any = cfg.schema.partial().parse(await req.json());
     if (cfg.beforeSave) data = cfg.beforeSave(data);
+
+    const maintPayMeta =
+      slug === 'maintenance-logs' ? extractMaintenancePaymentMeta(data) : null;
+
     const row = await delegate(cfg).update({ where: { id }, data: toDates(cfg, data) });
 
     if (slug === 'travel-expenses') {
@@ -266,6 +380,9 @@ export async function updateResource(slug: string, id: string, req: Request) {
       if (row?.tripId) {
         await applyTripExpenseDelta(row.tripId, row.category, Number(row.amount) || 0);
       }
+    }
+    if (slug === 'maintenance-logs' && maintPayMeta?.includeInPayables) {
+      await createPayablesFromMaintenance(row, maintPayMeta);
     }
 
     if (cfg.afterCreate) await cfg.afterCreate(row);

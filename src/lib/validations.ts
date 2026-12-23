@@ -87,12 +87,23 @@ export const MaintenanceLogSchema = z.object({
   supplierName: z.string().min(2).default('Oficina'),
   nextServiceOdometerAlert: z.number().int().positive().optional().nullable(),
   receiptPhotoUrl: z.string().optional().nullable(),
+  paymentMethod: z.enum(['BOLETO', 'PIX', 'CARTAO_CREDITO']).optional(),
+  includeInPayables: z.boolean().optional(),
+  firstDueDate: z.string().min(8).optional(),
+  installmentsCount: z.number().int().min(1).max(60).optional(),
+  alreadyPaid: z.boolean().optional(),
+  barcodeOrNotes: z.string().optional().nullable(),
 });
 
 export const FreightTripSchema = z.object({
   truckId: z.string().uuid(),
   driverId: z.string().uuid(),
-  customerId: z.string().uuid().optional().nullable(),
+  customerId: z
+    .string()
+    .optional()
+    .nullable()
+    .transform((v) => (v && v.trim() ? v.trim() : null))
+    .pipe(z.string().uuid().nullable()),
   customerName: z.string().min(2),
   origin: z.string().min(2),
   destination: z.string().min(2),
@@ -112,7 +123,7 @@ export const FreightTripSchema = z.object({
   paymentTerms: optionalText,
   status: z.enum(['PLANEJADO', 'EM_VIAGEM', 'CONCLUIDO', 'CANCELADO']).default('PLANEJADO'),
   notes: optionalText,
-  grossFreightValue: z.number().positive(),
+  grossFreightValue: money,
   tollCosts: money.default(0),
   loadingUnloadingCosts: money.default(0),
   otherExpenses: money.default(0),
@@ -122,8 +133,18 @@ export const FreightTripSchema = z.object({
 
 export const CargoScheduleSchema = z.object({
   customerId: z.string().uuid(),
-  truckId: z.string().uuid().optional().nullable(),
-  driverId: z.string().uuid().optional().nullable(),
+  truckId: z
+    .string()
+    .optional()
+    .nullable()
+    .transform((v) => (v && v.trim() ? v.trim() : null))
+    .pipe(z.string().uuid().nullable()),
+  driverId: z
+    .string()
+    .optional()
+    .nullable()
+    .transform((v) => (v && v.trim() ? v.trim() : null))
+    .pipe(z.string().uuid().nullable()),
   origin: z.string().min(2),
   destination: z.string().min(2),
   distanceKm: wholeNumber,
@@ -131,7 +152,7 @@ export const CargoScheduleSchema = z.object({
   cargoWeightKg: wholeNumber,
   pickupDate: isoDate,
   deliveryDate: isoDate.optional().nullable(),
-  freightValue: z.number().positive(),
+  freightValue: money,
   driverCommission: money.optional().nullable(),
   status: z.enum(['AGENDADA', 'EM_TRANSITO', 'CONCLUIDA', 'CANCELADA']).default('AGENDADA'),
   notes: optionalText,

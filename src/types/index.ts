@@ -58,6 +58,8 @@ export interface FuelLog {
   createdAt: string;
 }
 
+export type MaintenancePaymentMethod = 'BOLETO' | 'PIX' | 'CARTAO_CREDITO';
+
 export interface MaintenanceLog {
   id: string;
   truckId: string;
@@ -73,6 +75,13 @@ export interface MaintenanceLog {
   nextServiceOdometerAlert?: number | null;
   receiptPhotoUrl?: string | null;
   createdAt: string;
+  /** Campos de pagamento p/ integração automática com Contas a Pagar */
+  paymentMethod?: MaintenancePaymentMethod;
+  includeInPayables?: boolean;
+  firstDueDate?: string;
+  installmentsCount?: number;
+  alreadyPaid?: boolean;
+  barcodeOrNotes?: string | null;
 }
 
 export interface Tire {

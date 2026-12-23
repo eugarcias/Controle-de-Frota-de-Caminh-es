@@ -19,6 +19,8 @@ import {
   MessageSquare,
   Pencil,
   Trash2,
+  Loader2,
+  RefreshCw,
 } from 'lucide-react';
 import {
   ResponsiveContainer,
@@ -32,6 +34,7 @@ import {
 } from 'recharts';
 import { Driver, FreightTrip, Truck, TravelExpenseRecord } from '@/types';
 import { formatBRL, formatDate, Badge, EmptyState, Modal, Field, inputCls, primaryBtn, secondaryBtn } from '@/components/ui';
+import { splitDestination } from '@/lib/geo';
 
 interface DriverProductionViewProps {
   drivers: Driver[];
@@ -39,6 +42,8 @@ interface DriverProductionViewProps {
   trucks: Truck[];
   travelExpenses?: TravelExpenseRecord[];
   onUpdateDriver?: (id: string, patch: Partial<Driver>) => unknown;
+  onUpdateTrip?: (id: string, patch: Partial<FreightTrip>) => Promise<FreightTrip | null>;
+  onRemoveTrip?: (id: string) => Promise<boolean>;
   onUpdateExpense?: (id: string, patch: Partial<TravelExpenseRecord>) => Promise<unknown>;
   onRemoveExpense?: (id: string) => Promise<boolean>;
 }
@@ -72,6 +77,8 @@ export const DriverProductionView: React.FC<DriverProductionViewProps> = ({
   trucks,
   travelExpenses = [],
   onUpdateDriver,
+  onUpdateTrip,
+  onRemoveTrip,
   onUpdateExpense,
   onRemoveExpense,
 }) => {
@@ -82,6 +89,22 @@ export const DriverProductionView: React.FC<DriverProductionViewProps> = ({
   const [editingExpense, setEditingExpense] = useState<TravelExpenseRecord | null>(null);
   const [editExpAmount, setEditExpAmount] = useState<string>('');
   const [editExpDesc, setEditExpDesc] = useState<string>('');
+  const [editingTrip, setEditingTrip] = useState<FreightTrip | null>(null);
+  const [editTripForm, setEditTripForm] = useState({
+    driverId: '',
+    truckId: '',
+    origin: '',
+    destination: '',
+    cargoDescription: '',
+    cargoWeightKg: '',
+    grossFreightValue: '',
+    driverCommission: '',
+    useRuleCommission: false,
+    notes: '',
+  });
+  const [savingTripEdit, setSavingTripEdit] = useState(false);
+  const [tripEditError, setTripEditError] = useState<string | null>(null);
+  const [applyingRuleDriverId, setApplyingRuleDriverId] = useState<string | null>(null);
   const [rules, setRules] = useState<Record<string, DriverCommissionRule>>({});
 
   useEffect(() => {
@@ -609,12 +632,62 @@ export const DriverProductionView: React.FC<DriverProductionViewProps> = ({
                   </div>
                 </div>
 
-                {/* Lista expansível de todas as cargas do motorista */}
+                  {/* Lista expansível de todas as cargas do motorista */}
                 {isExpanded && (
                   <div className="bg-slate-950 text-white p-5 sm:p-6 border-t border-slate-800 space-y-3">
-                    <h4 className="text-xs font-extrabold uppercase tracking-wider text-emerald-400">
-                      Extrato de Cargas de {item.driver.name} ({item.trips.length})
-                    </h4>
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <h4 className="text-xs font-extrabold uppercase tracking-wider text-emerald-400">
+                        Extrato de Cargas de {item.driver.name} ({item.trips.length})
+                      </h4>
+                      {onUpdateTrip &&
+                        item.trips.some(
+                          (t) => t.driverCommission !== null && t.driverCommission !== undefined
+                        ) && (
+                          <button
+                            type="button"
+                            disabled={applyingRuleDriverId === item.driver.id}
+                            onClick={async () => {
+                              if (
+                                !confirm(
+                                  `Recalcular as ${item.trips.length} carga(s) exibidas de ${item.driver.name} usando ${item.rule.percent}%${
+                                    item.rule.fixedPerLoad > 0
+                                      ? ` + ${formatBRL(item.rule.fixedPerLoad)}`
+                                      : ''
+                                  }?`
+                                )
+                              )
+                                return;
+                              setApplyingRuleDriverId(item.driver.id);
+                              try {
+                                for (const t of item.trips) {
+                                  const baseVal =
+                                    calcBase === 'GROSS'
+                                      ? Number(t.grossFreightValue || 0)
+                                      : Math.max(0, Number(t.netFreightValue || 0));
+                                  const recalculated = Number(
+                                    (
+                                      (baseVal * (item.rule.percent || 0)) / 100 +
+                                      (item.rule.fixedPerLoad || 0)
+                                    ).toFixed(2)
+                                  );
+                                  await onUpdateTrip(t.id, { driverCommission: recalculated });
+                                }
+                              } finally {
+                                setApplyingRuleDriverId(null);
+                              }
+                            }}
+                            className="inline-flex items-center gap-1.5 text-[11px] font-bold px-2.5 py-1.5 rounded-lg bg-emerald-500/15 hover:bg-emerald-500/25 text-emerald-300 border border-emerald-500/30 transition disabled:opacity-50"
+                            title="Atualiza as comissões fixas destas cargas com o percentual acima"
+                          >
+                            {applyingRuleDriverId === item.driver.id ? (
+                              <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                            ) : (
+                              <RefreshCw className="w-3.5 h-3.5" />
+                            )}
+                            Aplicar {item.rule.percent}% nestas cargas
+                          </button>
+                        )}
+                    </div>
 
                     {item.trips.length === 0 ? (
                       <p className="text-xs text-slate-400 py-4">
@@ -687,13 +760,62 @@ export const DriverProductionView: React.FC<DriverProductionViewProps> = ({
                                 <div className="text-xs text-slate-400">
                                   Frete: <strong className="text-white">{formatBRL(trip.grossFreightValue)}</strong>
                                 </div>
-                                <div className="bg-emerald-500/15 border border-emerald-500/30 px-3 py-1 rounded-xl text-right">
-                                  <span className="text-[10px] uppercase tracking-wider text-emerald-300 block">
-                                    {isFixedByAdmin ? 'Comissão Definida' : 'Comissão da Carga'}
-                                  </span>
-                                  <strong className="text-sm font-extrabold text-emerald-400">
-                                    {formatBRL(tripComm)}
-                                  </strong>
+                                <div className="flex items-center gap-2">
+                                  <div className="bg-emerald-500/15 border border-emerald-500/30 px-3 py-1 rounded-xl text-right">
+                                    <span className="text-[10px] uppercase tracking-wider text-emerald-300 block">
+                                      {isFixedByAdmin ? 'Comissão Fixa' : `Comissão (${item.rule.percent}%)`}
+                                    </span>
+                                    <strong className="text-sm font-extrabold text-emerald-400">
+                                      {formatBRL(tripComm)}
+                                    </strong>
+                                  </div>
+                                  {onUpdateTrip && (
+                                    <button
+                                      type="button"
+                                      onClick={() => {
+                                        setTripEditError(null);
+                                        setEditingTrip(trip);
+                                        setEditTripForm({
+                                          driverId: trip.driverId,
+                                          truckId: trip.truckId,
+                                          origin: trip.origin,
+                                          destination: trip.destination,
+                                          cargoDescription: trip.cargoDescription ?? '',
+                                          cargoWeightKg: trip.cargoWeightKg
+                                            ? String(trip.cargoWeightKg)
+                                            : '',
+                                          grossFreightValue: String(trip.grossFreightValue ?? 0),
+                                          driverCommission:
+                                            trip.driverCommission !== null &&
+                                            trip.driverCommission !== undefined
+                                              ? String(trip.driverCommission)
+                                              : String(tripComm.toFixed(2)),
+                                          useRuleCommission:
+                                            trip.driverCommission === null ||
+                                            trip.driverCommission === undefined,
+                                          notes: trip.notes ?? '',
+                                        });
+                                      }}
+                                      className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-emerald-300 border border-emerald-500/30 text-xs font-bold transition"
+                                      title="Corrigir comissão ou dados desta carga"
+                                    >
+                                      <Pencil className="w-3.5 h-3.5" />
+                                      Corrigir
+                                    </button>
+                                  )}
+                                  {onRemoveTrip && (
+                                    <button
+                                      type="button"
+                                      onClick={() =>
+                                        confirm('Excluir esta carga/frete?') &&
+                                        onRemoveTrip(trip.id)
+                                      }
+                                      className="p-1.5 rounded-lg text-rose-400 hover:bg-rose-950/60"
+                                      title="Excluir carga"
+                                    >
+                                      <Trash2 className="w-3.5 h-3.5" />
+                                    </button>
+                                  )}
                                 </div>
                               </div>
                             </div>
@@ -764,6 +886,276 @@ export const DriverProductionView: React.FC<DriverProductionViewProps> = ({
             );
           })}
         </div>
+      )}
+
+      {editingTrip && onUpdateTrip && (
+        <Modal
+          size="lg"
+          title="Corrigir Comissão e Dados da Carga"
+          subtitle="Ajuste o valor do frete, a comissão do motorista ou corrija informações da carga."
+          onClose={() => {
+            setEditingTrip(null);
+            setTripEditError(null);
+          }}
+        >
+          <form
+            onSubmit={async (e) => {
+              e.preventDefault();
+              if (savingTripEdit) return;
+              setTripEditError(null);
+
+              const originClean = editTripForm.origin.trim();
+              const destClean = editTripForm.destination.trim();
+              if (originClean.length < 2 || destClean.length < 2) {
+                setTripEditError('Informe origem e destino válidos.');
+                return;
+              }
+
+              const parsedDest = splitDestination(destClean);
+              const destCity = parsedDest?.city || editingTrip.destinationCity || destClean;
+              const destState = (
+                parsedDest?.state ||
+                editingTrip.destinationState ||
+                'RS'
+              )
+                .slice(0, 2)
+                .toUpperCase();
+
+              const gross = Math.max(0, Number(editTripForm.grossFreightValue) || 0);
+              const tolls = Number(editingTrip.tollCosts) || 0;
+              const unloading = Number(editingTrip.loadingUnloadingCosts) || 0;
+              const other = Number(editingTrip.otherExpenses) || 0;
+              const net = Number((gross - tolls - unloading - other).toFixed(2));
+
+              const commissionVal = editTripForm.useRuleCommission
+                ? null
+                : Math.max(0, Number(editTripForm.driverCommission) || 0);
+
+              setSavingTripEdit(true);
+              try {
+                const updated = await onUpdateTrip(editingTrip.id, {
+                  driverId: editTripForm.driverId || editingTrip.driverId,
+                  truckId: editTripForm.truckId || editingTrip.truckId,
+                  origin: originClean,
+                  destination: destClean,
+                  destinationCity: destCity,
+                  destinationState: destState.length === 2 ? destState : 'RS',
+                  cargoDescription: editTripForm.cargoDescription.trim() || null || undefined,
+                  cargoWeightKg: editTripForm.cargoWeightKg
+                    ? Math.max(0, Math.round(Number(editTripForm.cargoWeightKg) || 0))
+                    : 0,
+                  grossFreightValue: gross,
+                  netFreightValue: net,
+                  driverCommission: commissionVal,
+                  notes: editTripForm.notes.trim(),
+                });
+                if (!updated) {
+                  setTripEditError(
+                    'Não foi possível salvar a correção. Verifique os campos e tente novamente.'
+                  );
+                  return;
+                }
+                setEditingTrip(null);
+              } finally {
+                setSavingTripEdit(false);
+              }
+            }}
+            className="space-y-4"
+          >
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+              <Field label="Motorista">
+                <select
+                  className={inputCls}
+                  value={editTripForm.driverId}
+                  onChange={(e) =>
+                    setEditTripForm((f) => ({ ...f, driverId: e.target.value }))
+                  }
+                >
+                  {drivers.map((d) => (
+                    <option key={d.id} value={d.id}>
+                      {d.name}
+                    </option>
+                  ))}
+                </select>
+              </Field>
+
+              <Field label="Caminhão (Placa)">
+                <select
+                  className={inputCls}
+                  value={editTripForm.truckId}
+                  onChange={(e) =>
+                    setEditTripForm((f) => ({ ...f, truckId: e.target.value }))
+                  }
+                >
+                  {trucks.map((t) => (
+                    <option key={t.id} value={t.id}>
+                      {t.plate} — {t.model}
+                    </option>
+                  ))}
+                </select>
+              </Field>
+
+              <Field label="Origem *">
+                <input
+                  required
+                  className={inputCls}
+                  value={editTripForm.origin}
+                  onChange={(e) =>
+                    setEditTripForm((f) => ({ ...f, origin: e.target.value }))
+                  }
+                />
+              </Field>
+
+              <Field label="Destino *">
+                <input
+                  required
+                  className={inputCls}
+                  value={editTripForm.destination}
+                  onChange={(e) =>
+                    setEditTripForm((f) => ({ ...f, destination: e.target.value }))
+                  }
+                  placeholder="Ex: Porto Alegre - RS"
+                />
+              </Field>
+
+              <Field label="Tipo / Descrição da Carga">
+                <input
+                  className={inputCls}
+                  value={editTripForm.cargoDescription}
+                  onChange={(e) =>
+                    setEditTripForm((f) => ({ ...f, cargoDescription: e.target.value }))
+                  }
+                  placeholder="Ex: Cerveja, Grãos..."
+                />
+              </Field>
+
+              <Field label="Peso da Carga (kg)">
+                <input
+                  type="number"
+                  min="0"
+                  className={inputCls}
+                  value={editTripForm.cargoWeightKg}
+                  onChange={(e) =>
+                    setEditTripForm((f) => ({ ...f, cargoWeightKg: e.target.value }))
+                  }
+                />
+              </Field>
+
+              <Field label="Valor Bruto do Frete (R$) *">
+                <input
+                  required
+                  type="number"
+                  inputMode="decimal"
+                  min="0"
+                  step="0.01"
+                  className={inputCls}
+                  value={editTripForm.grossFreightValue}
+                  onChange={(e) => {
+                    const nextGross = e.target.value;
+                    const drv = drivers.find((d) => d.id === editTripForm.driverId);
+                    const pct =
+                      rules[editTripForm.driverId]?.percent ??
+                      (drv?.commissionPercent != null ? Number(drv.commissionPercent) : 10);
+                    setEditTripForm((f) => ({
+                      ...f,
+                      grossFreightValue: nextGross,
+                      ...(f.useRuleCommission
+                        ? {
+                            driverCommission: String(
+                              (((Number(nextGross) || 0) * pct) / 100).toFixed(2)
+                            ),
+                          }
+                        : {}),
+                    }));
+                  }}
+                />
+              </Field>
+
+              <Field
+                label="Comissão do Motorista nesta Carga (R$)"
+                hint={
+                  editTripForm.useRuleCommission
+                    ? 'Calculada automaticamente pelo % do motorista'
+                    : 'Valor fixo definido manualmente para esta carga'
+                }
+              >
+                <input
+                  type="number"
+                  inputMode="decimal"
+                  min="0"
+                  step="0.01"
+                  disabled={editTripForm.useRuleCommission}
+                  className={`${inputCls} ${editTripForm.useRuleCommission ? 'opacity-60' : ''}`}
+                  value={editTripForm.driverCommission}
+                  onChange={(e) =>
+                    setEditTripForm((f) => ({
+                      ...f,
+                      driverCommission: e.target.value,
+                      useRuleCommission: false,
+                    }))
+                  }
+                />
+                <label className="mt-1.5 inline-flex items-center gap-2 text-xs font-semibold text-slate-600 dark:text-slate-300 cursor-pointer select-none">
+                  <input
+                    type="checkbox"
+                    checked={editTripForm.useRuleCommission}
+                    onChange={(e) => {
+                      const checked = e.target.checked;
+                      const drv = drivers.find((d) => d.id === editTripForm.driverId);
+                      const pct =
+                        rules[editTripForm.driverId]?.percent ??
+                        (drv?.commissionPercent != null ? Number(drv.commissionPercent) : 10);
+                      const calcVal = (((Number(editTripForm.grossFreightValue) || 0) * pct) / 100).toFixed(2);
+                      setEditTripForm((f) => ({
+                        ...f,
+                        useRuleCommission: checked,
+                        driverCommission: checked ? calcVal : f.driverCommission,
+                      }));
+                    }}
+                    className="rounded accent-emerald-500"
+                  />
+                  <span>Usar cálculo automático pelo % do motorista</span>
+                </label>
+              </Field>
+
+              <Field label="Observações" className="sm:col-span-2">
+                <input
+                  className={inputCls}
+                  value={editTripForm.notes}
+                  onChange={(e) =>
+                    setEditTripForm((f) => ({ ...f, notes: e.target.value }))
+                  }
+                />
+              </Field>
+            </div>
+
+            {tripEditError && (
+              <p
+                role="alert"
+                className="text-xs font-bold text-rose-800 dark:text-rose-200 bg-rose-50 dark:bg-rose-950/50 border border-rose-300 dark:border-rose-800 p-3 rounded-xl"
+              >
+                {tripEditError}
+              </p>
+            )}
+
+            <div className="flex justify-end gap-2 pt-2">
+              <button
+                type="button"
+                onClick={() => {
+                  setEditingTrip(null);
+                  setTripEditError(null);
+                }}
+                className={secondaryBtn}
+              >
+                Cancelar
+              </button>
+              <button type="submit" disabled={savingTripEdit} className={primaryBtn}>
+                {savingTripEdit && <Loader2 className="w-4 h-4 animate-spin" />}
+                Salvar Correção
+              </button>
+            </div>
+          </form>
+        </Modal>
       )}
 
       {editingExpense && onUpdateExpense && (

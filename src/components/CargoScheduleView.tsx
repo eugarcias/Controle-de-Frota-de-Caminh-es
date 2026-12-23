@@ -28,7 +28,7 @@ interface Props {
   onAdd: (s: CargoSchedule) => Promise<unknown>;
   /** Cadastro básico do cliente feito no próprio agendamento; devolve o cliente salvo (com o id do banco) */
   onAddCustomer: (c: Customer) => Promise<Customer | null>;
-  onUpdate: (id: string, patch: Partial<CargoSchedule>) => void;
+  onUpdate: (id: string, patch: Partial<CargoSchedule>) => Promise<unknown> | unknown;
   onRemove: (id: string) => void;
   /** Converte o agendamento em um frete (viagem) efetivo */
   onConvert: (s: CargoSchedule) => void;
@@ -141,12 +141,13 @@ export const CargoScheduleView: React.FC<Props> = ({
     return (
       schedules.find(
         (s) =>
+          s.id !== editingId &&
           s.truckId === form.truckId &&
           (s.status === 'AGENDADA' || s.status === 'EM_TRANSITO') &&
           s.pickupDate.slice(0, 10) === form.pickupDate
       ) ?? null
     );
-  }, [schedules, form.truckId, form.pickupDate]);
+  }, [schedules, form.truckId, form.pickupDate, editingId]);
 
   const name = {
     customer: (id: string) => customers.find((c) => c.id === id)?.name ?? 'Cliente',
@@ -272,6 +273,10 @@ export const CargoScheduleView: React.FC<Props> = ({
       // 2) Agendamento (Criação ou Edição)
       const destCity = form.destinationCity.trim() || form.destination.trim();
       const destState = (form.destinationState || 'RS').trim().toUpperCase();
+      if (!form.origin.trim() || !destCity || !form.cargoDescription.trim()) {
+        setSaveError('Informe a origem, a cidade de destino e o tipo de carga.');
+        return;
+      }
       const fullDestination = destCity.includes(' - ') ? destCity : `${destCity} - ${destState}`;
       addCargoItem(form.cargoDescription.trim());
       rememberRoute(form.origin.trim(), destCity);
@@ -284,21 +289,25 @@ export const CargoScheduleView: React.FC<Props> = ({
           : suggestedCommission;
 
       if (editingId) {
-        onUpdate(editingId, {
+        const updated = await onUpdate(editingId, {
           customerId,
           truckId: form.truckId || null,
           driverId: form.driverId || null,
           origin: form.origin.trim(),
           destination: fullDestination,
-          distanceKm: Number(form.distanceKm),
+          distanceKm: Number(form.distanceKm) || 0,
           cargoDescription: form.cargoDescription.trim(),
           cargoWeightKg: Number(form.cargoWeightKg) || 0,
           pickupDate: pickupIso,
           deliveryDate: deliveryIso,
-          freightValue: Number(form.freightValue),
+          freightValue: Number(form.freightValue) || 0,
           driverCommission: commissionValue,
           notes: form.notes.trim(),
         });
+        if (!updated) {
+          setSaveError('Não foi possível salvar as alterações da carga. Confira os dados e tente novamente.');
+          return;
+        }
         setOpen(false);
         setEditingId(null);
         return;

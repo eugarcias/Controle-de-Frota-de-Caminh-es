@@ -66,6 +66,18 @@ export const InstallmentPatchSchema = z.object({
   barcodeOrNotes: z.string().trim().nullable().optional(),
   /** true = marcar como paga agora; false = reabrir */
   paid: z.boolean().optional(),
+  /** Renegociação / acordo de boleto atrasado (prorrogação ou reparcelamento) */
+  negotiate: z
+    .object({
+      mode: z.enum(['EXTEND', 'SPLIT']),
+      firstDueDate: z.string().min(8),
+      /** Valor total acordado (com juros/desconto). Em SPLIT é dividido pelas parcelas, ou usa installmentAmount se informado */
+      totalAmount: z.number().positive(),
+      installmentsCount: z.number().int().min(1).max(60).default(1),
+      barcodeOrNotes: z.string().trim().nullable().optional(),
+      markFirstAsPaid: z.boolean().optional(),
+    })
+    .optional(),
 });
 
 export const ReceivableCreateSchema = z.object({
